@@ -28,4 +28,7 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
     lipo -verify_arch arm64 x86_64 "$contents_dir/MacOS/LinkLoad"
 fi
 
-echo "Built unsigned app at $app_dir"
+codesign --force --sign - "$app_dir"
+codesign --verify --deep --strict --verbose=2 "$app_dir"
+
+echo "Built and verified ad-hoc signed app at $app_dir"

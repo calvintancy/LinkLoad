@@ -115,6 +115,28 @@ final class EthernetReducerTests: XCTestCase {
     }
 }
 
+final class SystemLoadReducerTests: XCTestCase {
+    func testLoadEventUpdatesCPUAndGPUAtomicallyAndIsIdempotent() {
+        let snapshot = SystemLoadSnapshot(
+            cpu: .available(41),
+            gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
+        )
+        var state = TelemetryState(
+            cpu: .available(10),
+            gpu: .init(reading: .available(20))
+        )
+
+        XCTAssertTrue(TelemetryReducer.reduce(&state, event: .load(snapshot)))
+        XCTAssertEqual(state.load, snapshot)
+        XCTAssertEqual(state.cpu, .available(41))
+        XCTAssertEqual(
+            state.gpu,
+            GPULoadSnapshot(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
+        )
+        XCTAssertFalse(TelemetryReducer.reduce(&state, event: .load(snapshot)))
+    }
+}
+
 final class StatusPresentationTests: XCTestCase {
     func testCPUWinsTieAndGPUWinsOnlyWhenHigher() {
         XCTAssertEqual(

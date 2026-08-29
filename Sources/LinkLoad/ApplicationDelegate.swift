@@ -4,13 +4,14 @@ import LinkLoadCore
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private let store = StatusStore()
+    private let launchAtLogin = LaunchAtLoginModel()
     private var loadMonitor: SystemLoadMonitor?
     private var ethernetMonitor: EthernetMonitor?
     private var statusController: StatusItemController?
     private var diagnosticTask: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusController = StatusItemController(store: store)
+        statusController = StatusItemController(store: store, launchAtLogin: launchAtLogin)
 
         let deliver: @Sendable (TelemetryEvent) -> Void = { [weak self] event in
             Task { @MainActor [weak self] in

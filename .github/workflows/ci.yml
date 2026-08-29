@@ -16,11 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run core tests
         run: swift test
-      - name: Build unsigned app
+      - name: Build ad-hoc signed app
         run: UNIVERSAL=1 ./Scripts/build-app.sh
       - name: Package artifact
-        run: ditto -c -k --keepParent dist/LinkLoad.app dist/LinkLoad-unsigned.zip
+        run: ditto -c -k --keepParent dist/LinkLoad.app dist/LinkLoad-ad-hoc-signed.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: LinkLoad-unsigned
-          path: dist/LinkLoad-unsigned.zip
+          name: LinkLoad-ad-hoc-signed
+          path: dist/LinkLoad-ad-hoc-signed.zip

@@ -41,8 +41,20 @@ check(
     "Ethernet aggregation"
 )
 
+let load = SystemLoadSnapshot(
+    cpu: .available(41),
+    gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
+)
+var telemetry = TelemetryState(
+    cpu: .available(10),
+    gpu: .init(reading: .available(20))
+)
+check(TelemetryReducer.reduce(&telemetry, event: .load(load)), "Atomic load event changes state")
+check(telemetry.load == load, "Atomic load event updates CPU and GPU together")
+check(!TelemetryReducer.reduce(&telemetry, event: .load(load)), "Atomic load event is idempotent")
+
 if failures.isEmpty {
-    print("LinkLoad core checks passed (7 checks)")
+    print("LinkLoad core checks passed (10 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

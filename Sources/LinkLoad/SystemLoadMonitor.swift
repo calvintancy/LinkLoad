@@ -19,14 +19,15 @@ final class SystemLoadMonitor: @unchecked Sendable {
 
             let timer = DispatchSource.makeTimerSource(queue: self.queue)
             timer.schedule(
-                deadline: .now(),
-                repeating: .seconds(1),
-                leeway: .milliseconds(150)
+                deadline: .now() + .seconds(1),
+                repeating: .seconds(2),
+                leeway: .milliseconds(500)
             )
             timer.setEventHandler { [weak self] in
                 self?.sample()
             }
             self.timer = timer
+            self.sample()
             timer.resume()
         }
     }
@@ -39,12 +40,13 @@ final class SystemLoadMonitor: @unchecked Sendable {
     }
 
     private func sample() {
+        let cpu: LoadReading
         if let ticks = Self.readCPUTicks() {
-            deliver(.cpu(cpuCalculator.sample(ticks)))
+            cpu = cpuCalculator.sample(ticks)
         } else {
-            deliver(.cpu(.unavailable))
+            cpu = .unavailable
         }
-        deliver(.gpu(gpuReader.read()))
+        deliver(.load(SystemLoadSnapshot(cpu: cpu, gpu: gpuReader.read())))
     }
 
     private static func readCPUTicks() -> CPUTicks? {

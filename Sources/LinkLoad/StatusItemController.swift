@@ -7,15 +7,22 @@ import SwiftUI
 final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
+    private let launchAtLogin: LaunchAtLoginModel
     private var observation: AnyCancellable?
+    private var renderedLinkState: PhysicalLinkState?
+    private var renderedTitle: String?
+    private var renderedAccessibilityValue: String?
 
-    init(store: StatusStore) {
+    init(store: StatusStore, launchAtLogin: LaunchAtLoginModel) {
+        self.launchAtLogin = launchAtLogin
         super.init()
 
         popover.behavior = .transient
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentSize = NSSize(width: 292, height: 390)
-        popover.contentViewController = NSHostingController(rootView: StatusDetailView(store: store))
+        popover.contentSize = NSSize(width: 292, height: 475)
+        popover.contentViewController = NSHostingController(
+            rootView: StatusDetailView(store: store, launchAtLogin: launchAtLogin)
+        )
 
         if let button = statusItem.button {
             button.target = self
@@ -23,6 +30,8 @@ final class StatusItemController: NSObject {
             button.imagePosition = .imageLeading
             button.imageScaling = .scaleProportionallyDown
             button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            button.setAccessibilityLabel(StatusPresentation.accessibilityLabel)
+            button.setAccessibilityHelp(StatusPresentation.accessibilityHelp)
         }
 
         observation = store.$state
@@ -42,18 +51,28 @@ final class StatusItemController: NSObject {
         guard let button = statusItem.button else { return }
         let presentation = StatusPresentation(state: state)
 
-        let image = NSImage(
-            systemSymbolName: presentation.ethernetSymbolName,
-            accessibilityDescription: "Ethernet \(state.ethernet.aggregateLink.displayName.lowercased())"
-        ) ?? NSImage(systemSymbolName: "network", accessibilityDescription: "Ethernet")
-        image?.isTemplate = true
+        let linkState = state.ethernet.aggregateLink
+        if renderedLinkState != linkState {
+            let image = NSImage(
+                systemSymbolName: presentation.ethernetSymbolName,
+                accessibilityDescription: "Ethernet \(linkState.displayName.lowercased())"
+            ) ?? NSImage(systemSymbolName: "network", accessibilityDescription: "Ethernet")
+            image?.isTemplate = true
+            button.image = image
+            renderedLinkState = linkState
+        }
 
-        button.image = image
-        button.title = " \(presentation.title)"
-        button.setAccessibilityLabel(StatusPresentation.accessibilityLabel)
-        button.setAccessibilityValue(presentation.accessibilityValue)
-        button.setAccessibilityHelp(StatusPresentation.accessibilityHelp)
-        button.toolTip = presentation.accessibilityValue
+        let title = " \(presentation.title)"
+        if renderedTitle != title {
+            button.title = title
+            renderedTitle = title
+        }
+
+        if renderedAccessibilityValue != presentation.accessibilityValue {
+            button.setAccessibilityValue(presentation.accessibilityValue)
+            button.toolTip = presentation.accessibilityValue
+            renderedAccessibilityValue = presentation.accessibilityValue
+        }
     }
 
     @objc
@@ -62,6 +81,7 @@ final class StatusItemController: NSObject {
         if popover.isShown {
             popover.performClose(sender)
         } else {
+            launchAtLogin.refresh()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }

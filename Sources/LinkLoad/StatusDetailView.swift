@@ -4,6 +4,7 @@ import SwiftUI
 
 struct StatusDetailView: View {
     @ObservedObject var store: StatusStore
+    @ObservedObject var launchAtLogin: LaunchAtLoginModel
 
     private var presentation: StatusPresentation {
         StatusPresentation(state: store.state)
@@ -15,6 +16,8 @@ struct StatusDetailView: View {
             loadSection
             Divider()
             ethernetSection
+            Divider()
+            launchAtLoginSection
             Divider()
             footer
         }
@@ -93,9 +96,45 @@ struct StatusDetailView: View {
         }
     }
 
+    private var launchAtLoginSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(
+                isOn: Binding(
+                    get: { launchAtLogin.state.isSelected },
+                    set: { launchAtLogin.setEnabled($0) }
+                )
+            ) {
+                Text("Launch at Login")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .toggleStyle(.switch)
+            .disabled(!launchAtLogin.state.canToggle)
+
+            Text(launchAtLogin.state.statusDescription)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+
+            if let errorMessage = launchAtLogin.state.errorMessage {
+                Text("Couldn't update: \(errorMessage)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if launchAtLogin.state.status == .requiresApproval {
+                Button("Open Login Items Settings") {
+                    launchAtLogin.openSystemSettings()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tint)
+            }
+        }
+    }
+
     private var footer: some View {
         HStack {
-            Text("1-second refresh")
+            Text("2-second load refresh")
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
             Spacer()
