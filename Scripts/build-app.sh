@@ -8,8 +8,13 @@ app_dir="$project_dir/dist/LinkLoad.app"
 contents_dir="$app_dir/Contents"
 
 cd "$project_dir"
-swift build -c "$configuration" --product LinkLoad
-binary_dir=$(swift build -c "$configuration" --show-bin-path)
+if [ "${UNIVERSAL:-0}" = "1" ]; then
+    swift build -c "$configuration" --arch arm64 --arch x86_64 --product LinkLoad
+    binary_dir=$(swift build -c "$configuration" --arch arm64 --arch x86_64 --show-bin-path)
+else
+    swift build -c "$configuration" --product LinkLoad
+    binary_dir=$(swift build -c "$configuration" --show-bin-path)
+fi
 
 rm -rf "$app_dir"
 mkdir -p "$contents_dir/MacOS" "$contents_dir/Resources"
@@ -19,5 +24,8 @@ chmod 755 "$contents_dir/MacOS/LinkLoad"
 
 plutil -lint "$contents_dir/Info.plist"
 test -x "$contents_dir/MacOS/LinkLoad"
+if [ "${UNIVERSAL:-0}" = "1" ]; then
+    lipo -verify_arch arm64 x86_64 "$contents_dir/MacOS/LinkLoad"
+fi
 
 echo "Built unsigned app at $app_dir"

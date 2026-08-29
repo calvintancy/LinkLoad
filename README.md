@@ -41,6 +41,15 @@ local core checks, and build the app bundle. The standalone tools do not include
 Apple's `xctest` launcher, so `swift test` is executed in GitHub Actions and in
 local environments that have Xcode installed.
 
+The normal build targets the current Mac. A universal Apple Silicon and Intel
+build requires full Xcode:
+
+```sh
+UNIVERSAL=1 ./Scripts/build-app.sh
+```
+
+GitHub Actions uses this universal mode for the downloadable artifact.
+
 The GPU percentage comes from best-effort IOKit accelerator statistics. Apple
 does not document those property names as a stable system-wide utilization API,
 so LinkLoad reports GPU as unavailable on machines that do not expose them. It
