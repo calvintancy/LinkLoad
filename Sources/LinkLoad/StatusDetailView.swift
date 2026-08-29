@@ -98,36 +98,45 @@ struct StatusDetailView: View {
 
     private var launchAtLoginSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(
-                isOn: Binding(
-                    get: { launchAtLogin.state.isSelected },
-                    set: { launchAtLogin.setEnabled($0) }
-                )
-            ) {
+            HStack {
                 Text("Launch at Login")
                     .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Picker(
+                    "Launch at Login",
+                    selection: Binding<Bool?>(
+                        get: { launchAtLogin.state.selection },
+                        set: { selection in
+                            if let selection {
+                                launchAtLogin.setEnabled(selection)
+                            }
+                        }
+                    )
+                ) {
+                    if launchAtLogin.state.selection == nil {
+                        Text("!")
+                            .accessibilityLabel("Needs attention")
+                            .tag(Optional<Bool>.none)
+                    }
+                    Text("Off").tag(Optional(false))
+                    Text("On").tag(Optional(true))
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: launchAtLogin.state.selection == nil ? 116 : 92)
+                .disabled(!launchAtLogin.state.canChange)
             }
-            .toggleStyle(.switch)
-            .disabled(!launchAtLogin.state.canToggle)
 
             Text(launchAtLogin.state.statusDescription)
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
+                .lineLimit(2)
 
             if let errorMessage = launchAtLogin.state.errorMessage {
                 Text("Couldn't update: \(errorMessage)")
                     .font(.system(size: 10))
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if launchAtLogin.state.status == .requiresApproval {
-                Button("Open Login Items Settings") {
-                    launchAtLogin.openSystemSettings()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.tint)
             }
         }
     }

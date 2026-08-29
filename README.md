@@ -65,15 +65,19 @@ The resulting archive is named `LinkLoad-ad-hoc-signed.zip`.
 
 ## Launch at login
 
-Launch at Login is opt-in from the LinkLoad panel. It uses macOS's native login
-item service and shows when approval is required, with a shortcut to the
-relevant System Settings page. LinkLoad reads the login-item status when it
-starts and whenever the panel opens; it changes registration only when you use
-the toggle.
+Launch at Login is opt-in from the LinkLoad panel. The toggle writes or removes
+the per-user LaunchAgent at
+`~/Library/LaunchAgents/app.linkload.LinkLoad.plist`. The plist asks macOS to run
+the packaged app at login using its absolute executable path. LinkLoad reads
+the plist when it starts and whenever the panel opens; it writes or removes the
+file only when you use the control. A moved-app or malformed plist is shown as
+needing repair, and can be rewritten or removed from the same control.
 
 Launch at Login works from the packaged `LinkLoad.app`, not a `swift run`
 development executable. Move the app to `/Applications` before enabling it so
-the saved login-item path remains stable.
+the absolute path saved in the LaunchAgent remains stable. This per-user
+LaunchAgent does not require a Developer ID certificate. Ad-hoc signing provides
+bundle integrity for this build, but it is separate from Launch at Login.
 
 The GPU percentage comes from best-effort IOKit accelerator statistics. Apple
 does not document those property names as a stable system-wide utilization API,

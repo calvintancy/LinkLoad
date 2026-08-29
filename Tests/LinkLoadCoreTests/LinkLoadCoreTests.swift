@@ -137,6 +137,74 @@ final class SystemLoadReducerTests: XCTestCase {
     }
 }
 
+final class LaunchAgentConfigurationTests: XCTestCase {
+    private let executablePath = "/Applications/LinkLoad.app/Contents/MacOS/LinkLoad"
+
+    func testWritesExpectedPlistAtomicallyAndRoundTrips() throws {
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LinkLoadLaunchAgentTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: temporaryDirectory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let fileURL = temporaryDirectory.appendingPathComponent("app.linkload.LinkLoad.plist")
+        let configuration = LaunchAgentConfiguration(executablePath: executablePath)
+        try configuration.writeAtomically(to: fileURL)
+
+        let data = try Data(contentsOf: fileURL)
+        XCTAssertEqual(configuration.inspect(propertyListData: data), .current)
+
+        let propertyList = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+                as? [String: Any]
+        )
+        XCTAssertEqual(propertyList["Label"] as? String, LaunchAgentConfiguration.label)
+        XCTAssertEqual(propertyList["ProgramArguments"] as? [String], [executablePath])
+        XCTAssertEqual(propertyList["RunAtLoad"] as? Bool, true)
+        XCTAssertEqual(propertyList["ProcessType"] as? String, "Interactive")
+        XCTAssertEqual(
+            propertyList["AssociatedBundleIdentifiers"] as? [String],
+            [LaunchAgentConfiguration.label]
+        )
+        XCTAssertNil(propertyList["KeepAlive"])
+        XCTAssertNil(propertyList["LegacyTimers"])
+    }
+
+    func testDetectsMovedAppAndMalformedOwnedPlist() throws {
+        let configuration = LaunchAgentConfiguration(executablePath: executablePath)
+        let oldPath = "/Applications/Old LinkLoad.app/Contents/MacOS/LinkLoad"
+        let oldData = try LaunchAgentConfiguration(executablePath: oldPath).propertyListData()
+        XCTAssertEqual(
+            configuration.inspect(propertyListData: oldData),
+            .executableMismatch(oldPath)
+        )
+
+        var malformed = try XCTUnwrap(
+            PropertyListSerialization.propertyList(
+                from: configuration.propertyListData(),
+                options: [],
+                format: nil
+            ) as? [String: Any]
+        )
+        malformed.removeValue(forKey: "RunAtLoad")
+        let malformedData = try PropertyListSerialization.data(
+            fromPropertyList: malformed,
+            format: .xml,
+            options: 0
+        )
+        XCTAssertEqual(
+            configuration.inspect(propertyListData: malformedData),
+            .malformed
+        )
+        XCTAssertEqual(
+            configuration.inspect(propertyListData: Data("not a plist".utf8)),
+            .malformed
+        )
+    }
+}
+
 final class StatusPresentationTests: XCTestCase {
     func testCPUWinsTieAndGPUWinsOnlyWhenHigher() {
         XCTAssertEqual(

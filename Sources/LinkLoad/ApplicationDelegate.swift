@@ -53,6 +53,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         print("gpu=\(state.gpu.reading.shortValue) [\(state.gpu.coverageDescription)]")
         print("ethernet=\(state.ethernet.aggregateLink.displayName)")
         print("wired_route=\(state.ethernet.route.displayName)")
+        print("launch_at_login=\(launchAtLogin.state.diagnosticDescription)")
         for adapter in state.ethernet.adapters {
             print("adapter=\(adapter.displayName) (\(adapter.bsdName)) \(adapter.physicalLink.displayName) \(adapter.addresses.joined(separator: ","))")
         }
