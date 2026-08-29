@@ -1,0 +1,190 @@
+import AppKit
+import LinkLoadCore
+import SwiftUI
+
+struct StatusDetailView: View {
+    @ObservedObject var store: StatusStore
+
+    private var presentation: StatusPresentation {
+        StatusPresentation(state: store.state)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            loadSection
+            Divider()
+            ethernetSection
+            Divider()
+            footer
+        }
+        .padding(16)
+        .frame(width: 292)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var header: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "waveform.path.ecg")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("LinkLoad")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                Text("SYSTEM PULSE")
+                    .font(.system(size: 9, weight: .medium))
+                    .tracking(1.2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Circle()
+                .fill(store.state.ethernet.aggregateLink == .connected ? Color.green : Color.secondary)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var loadSection: some View {
+        VStack(spacing: 13) {
+            LoadRow(
+                name: "CPU",
+                reading: store.state.cpu,
+                isLeader: presentation.dominantLoad.resource == .cpu,
+                tint: .orange
+            )
+            LoadRow(
+                name: "GPU",
+                reading: store.state.gpu.reading,
+                isLeader: presentation.dominantLoad.resource == .gpu,
+                tint: .blue,
+                footnote: store.state.gpu.reading == .unavailable
+                    ? store.state.gpu.coverageDescription
+                    : nil
+            )
+        }
+    }
+
+    private var ethernetSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Ethernet", systemImage: presentation.ethernetSymbolName)
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text(store.state.ethernet.route.displayName)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(routeColor)
+            }
+
+            if let primaryAdapter = store.state.ethernet.primaryAdapter {
+                AdapterRow(adapter: primaryAdapter)
+                let additionalCount = store.state.ethernet.adapters.count - 1
+                if additionalCount > 0 {
+                    Text("\(additionalCount) other Ethernet adapter\(additionalCount == 1 ? "" : "s")")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.tertiary)
+                        .padding(.leading, 16)
+                }
+            } else {
+                Text("No Ethernet adapter detected")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Text("1-second refresh")
+                .font(.system(size: 10))
+                .foregroundStyle(.tertiary)
+            Spacer()
+            Button("Quit LinkLoad") {
+                NSApplication.shared.terminate(nil)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .medium))
+        }
+    }
+
+    private var routeColor: Color {
+        switch store.state.ethernet.route {
+        case .reachable: .green
+        case .requiresConnection: .orange
+        case .unreachable: .red
+        case .unknown: .secondary
+        }
+    }
+}
+
+private struct LoadRow: View {
+    let name: String
+    let reading: LoadReading
+    let isLeader: Bool
+    let tint: Color
+    var footnote: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isLeader ? .primary : .secondary)
+                if isLeader {
+                    Text("HIGHEST")
+                        .font(.system(size: 8, weight: .bold))
+                        .tracking(0.8)
+                        .foregroundStyle(tint)
+                }
+                Spacer()
+                Text(reading.shortValue)
+                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                    .contentTransition(.numericText())
+            }
+
+            ProgressView(value: Double(reading.percentage ?? 0), total: 100)
+                .progressViewStyle(.linear)
+                .tint(isLeader ? tint : .secondary.opacity(0.55))
+                .accessibilityLabel(name)
+                .accessibilityValue(reading.accessibilityDescription(resource: name))
+
+            if let footnote {
+                Text(footnote)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
+private struct AdapterRow: View {
+    let adapter: EthernetAdapter
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: adapter.physicalLink == .connected ? "circle.fill" : "circle")
+                .font(.system(size: 7))
+                .foregroundStyle(adapter.physicalLink == .connected ? Color.green : Color.secondary)
+                .padding(.top, 4)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(adapter.displayName)
+                        .lineLimit(1)
+                    Spacer()
+                    Text(adapter.bsdName)
+                        .foregroundStyle(.tertiary)
+                }
+                .font(.system(size: 11, weight: .medium))
+
+                Text(adapter.addresses.isEmpty ? adapter.physicalLink.displayName : adapter.addresses.joined(separator: "  ·  "))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(adapter.displayName), \(adapter.bsdName), \(adapter.physicalLink.displayName)")
+    }
+}
