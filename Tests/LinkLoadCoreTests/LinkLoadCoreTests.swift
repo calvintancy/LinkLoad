@@ -387,3 +387,333 @@ final class StatusPresentationTests: XCTestCase {
         )
     }
 }
+
+final class WindowSnappingGeometryTests: XCTestCase {
+    func testRectValidationAndEdges() throws {
+        XCTAssertNil(SnapRect<AXGlobalSpace>(x: 0, y: 0, width: 0, height: 10))
+        XCTAssertNil(SnapRect<AXGlobalSpace>(x: .infinity, y: 0, width: 10, height: 10))
+
+        let rect = try XCTUnwrap(SnapRect<AXGlobalSpace>(
+            x: -12.5,
+            y: 8,
+            width: 101,
+            height: 40
+        ))
+        XCTAssertEqual(rect.minX, -12.5)
+        XCTAssertEqual(rect.midX, 38)
+        XCTAssertEqual(rect.maxX, 88.5)
+        XCTAssertEqual(rect.maxY, 48)
+    }
+
+    func testGlobalCoordinateRoundTripWithNegativeAndVerticalOrigins() throws {
+        let layout = try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [
+            screen(id: 1, frame: rect(0, 0, 1920, 1080), visible: rect(0, 0, 1871, 1050)),
+            screen(id: 2, frame: rect(-1600, 1080, 1600, 900), visible: rect(-1600, 1080, 1600, 875)),
+            screen(id: 3, frame: rect(1920, -700, 1280, 720), visible: rect(1920, -680, 1280, 700)),
+        ]))
+        let appKit: SnapRect<AppKitGlobalSpace> = rect(-1450.5, 1200.25, 700.5, 500.25)
+        let ax = layout.axFrame(fromAppKit: appKit)
+
+        XCTAssertEqual(ax, rect(-1450.5, -620.5, 700.5, 500.25))
+        XCTAssertEqual(layout.appKitFrame(fromAX: ax), appKit)
+    }
+
+    func testOddVisibleWidthUsesFractionalHalvesAndVisibleFrame() throws {
+        let layout = try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [
+            screen(id: 1, frame: rect(0, 0, 1920, 1080), visible: rect(0, 0, 1871, 1050)),
+        ]))
+        let window: SnapRect<AXGlobalSpace> = rect(200, 200, 800, 600)
+
+        XCTAssertEqual(
+            layout.target(for: .half(.left), relativeToAXWindow: window),
+            rect(0, 30, 935.5, 1050)
+        )
+        XCTAssertEqual(
+            layout.target(for: .half(.right), relativeToAXWindow: window),
+            rect(935.5, 30, 935.5, 1050)
+        )
+        XCTAssertEqual(
+            layout.target(for: .quarter(.right, .top), relativeToAXWindow: window),
+            rect(935.5, 30, 935.5, 525)
+        )
+        XCTAssertEqual(
+            layout.target(for: .quarter(.right, .bottom), relativeToAXWindow: window),
+            rect(935.5, 555, 935.5, 525)
+        )
+        XCTAssertEqual(
+            layout.target(for: .maximized, relativeToAXWindow: window),
+            rect(0, 30, 1871, 1050)
+        )
+    }
+
+    func testScreenSelectionUsesIntersectionNearestFallbackAndStableTies() throws {
+        let first = screen(id: 1, frame: rect(0, 0, 1000, 800), visible: rect(0, 0, 1000, 780))
+        let second = screen(id: 2, frame: rect(-1000, 0, 1000, 800), visible: rect(-1000, 0, 1000, 780))
+        let layout = try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [first, second]))
+
+        let mostlySecond = layout.axFrame(fromAppKit: rect(-800, 100, 900, 500))
+        XCTAssertEqual(layout.destinationScreen(forAXWindow: mostlySecond).id, second.id)
+
+        let equalTie = layout.axFrame(fromAppKit: rect(-100, 100, 200, 500))
+        XCTAssertEqual(layout.destinationScreen(forAXWindow: equalTie).id, first.id)
+
+        let offscreenNearSecond = layout.axFrame(fromAppKit: rect(-1700, 100, 100, 100))
+        XCTAssertEqual(layout.destinationScreen(forAXWindow: offscreenNearSecond).id, second.id)
+    }
+
+    func testExactOrderedLayoutIdentityIncludesVisibleFrame() throws {
+        let first = screen(id: 1, frame: rect(0, 0, 1000, 800), visible: rect(0, 0, 1000, 780))
+        let changed = screen(id: 1, frame: rect(0, 0, 1000, 800), visible: rect(0, 0, 980, 780))
+        let a = try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [first]))
+        let b = try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [changed]))
+        XCTAssertNotEqual(a.id, b.id)
+    }
+
+    private func screen(
+        id: UInt32,
+        frame: SnapRect<AppKitGlobalSpace>,
+        visible: SnapRect<AppKitGlobalSpace>
+    ) -> ScreenGeometry {
+        ScreenGeometry(id: ScreenID(rawValue: id), frame: frame, visibleFrame: visible)
+    }
+
+    private func rect<Space: Sendable>(
+        _ x: Double,
+        _ y: Double,
+        _ width: Double,
+        _ height: Double
+    ) -> SnapRect<Space> {
+        SnapRect(x: x, y: y, width: width, height: height)!
+    }
+}
+
+final class WindowSnapEngineTests: XCTestCase {
+    func testFullLeftTopBottomRestoreChain() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(240, 180, 700, 500)
+
+        let left = try frameChange(.left, current: original, session: nil, layout: layout)
+        XCTAssertEqual(left.target, layout.target(for: .half(.left), relativeToAXWindow: original))
+        let leftSession = try XCTUnwrap(left.commit.session(afterVerifiedFrame: left.target))
+        XCTAssertEqual(leftSession.original, original)
+        XCTAssertEqual(leftSession.placement, .half(.left))
+
+        let top = try frameChange(.up, current: left.target, session: leftSession, layout: layout)
+        let topSession = try XCTUnwrap(top.commit.session(afterVerifiedFrame: top.target))
+        XCTAssertEqual(topSession.original, original)
+        XCTAssertEqual(topSession.placement, .quarter(.left, .top))
+
+        let bottom = try frameChange(.down, current: top.target, session: topSession, layout: layout)
+        let bottomSession = try XCTUnwrap(bottom.commit.session(afterVerifiedFrame: bottom.target))
+        XCTAssertEqual(bottomSession.placement, .quarter(.left, .bottom))
+
+        let restore = try frameChange(
+            .down,
+            current: bottom.target,
+            session: bottomSession,
+            layout: layout
+        )
+        XCTAssertEqual(restore.target, original)
+        XCTAssertNil(restore.commit.session(afterVerifiedFrame: original))
+    }
+
+    func testSideSwitchPreservesOriginalAndRearmsChosenSide() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(200, 200, 640, 480)
+        let left = try frameChange(.left, current: original, session: nil, layout: layout)
+        let leftSession = try XCTUnwrap(left.commit.session(afterVerifiedFrame: left.target))
+        let right = try frameChange(
+            .right,
+            current: left.target,
+            session: leftSession,
+            layout: layout
+        )
+        let rightSession = try XCTUnwrap(right.commit.session(afterVerifiedFrame: right.target))
+
+        XCTAssertEqual(rightSession.original, original)
+        XCTAssertEqual(rightSession.placement, .half(.right))
+        XCTAssertEqual(right.target, layout.target(for: .half(.right), relativeToAXWindow: left.target))
+    }
+
+    func testUpMaximizesAndDownRestores() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(300, 140, 900, 600)
+        let maximize = try frameChange(.up, current: original, session: nil, layout: layout)
+        let session = try XCTUnwrap(maximize.commit.session(afterVerifiedFrame: maximize.target))
+        XCTAssertEqual(session.placement, .maximized)
+
+        let restore = try frameChange(.down, current: maximize.target, session: session, layout: layout)
+        XCTAssertEqual(restore.target, original)
+        XCTAssertEqual(restore.commit, .clear)
+    }
+
+    func testDownWithoutValidSessionIsNoOperation() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(300, 140, 900, 600)
+        XCTAssertEqual(
+            WindowSnapEngine.decide(
+                command: .down,
+                currentFrame: original,
+                sessionWindowMatchesFocusedWindow: false,
+                session: nil,
+                screens: layout
+            ),
+            .noOperation(session: nil, reason: .nothingToRestore)
+        )
+    }
+
+    func testRepeatedTopIsNoOperationAndKeepsArmedSession() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(300, 140, 900, 600)
+        let left = try frameChange(.left, current: original, session: nil, layout: layout)
+        let leftSession = try XCTUnwrap(left.commit.session(afterVerifiedFrame: left.target))
+        let top = try frameChange(.up, current: left.target, session: leftSession, layout: layout)
+        let topSession = try XCTUnwrap(top.commit.session(afterVerifiedFrame: top.target))
+
+        XCTAssertEqual(
+            WindowSnapEngine.decide(
+                command: .up,
+                currentFrame: top.target,
+                sessionWindowMatchesFocusedWindow: true,
+                session: topSession,
+                screens: layout
+            ),
+            .noOperation(session: topSession, reason: .alreadyAtTarget)
+        )
+    }
+
+    func testFocusFrameAndLayoutChangesInvalidateBeforeCommand() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(300, 140, 900, 600)
+        let maximize = try frameChange(.up, current: original, session: nil, layout: layout)
+        let session = try XCTUnwrap(maximize.commit.session(afterVerifiedFrame: maximize.target))
+
+        let focusChanged = WindowSnapEngine.decide(
+            command: .down,
+            currentFrame: maximize.target,
+            sessionWindowMatchesFocusedWindow: false,
+            session: session,
+            screens: layout
+        )
+        XCTAssertEqual(focusChanged, .noOperation(session: nil, reason: .nothingToRestore))
+
+        let manuallyChanged: SnapRect<AXGlobalSpace> = rect(
+            maximize.target.x + 2,
+            maximize.target.y,
+            maximize.target.width,
+            maximize.target.height
+        )
+        XCTAssertEqual(
+            WindowSnapEngine.decide(
+                command: .down,
+                currentFrame: manuallyChanged,
+                sessionWindowMatchesFocusedWindow: true,
+                session: session,
+                screens: layout
+            ),
+            .noOperation(session: nil, reason: .nothingToRestore)
+        )
+
+        let changedLayout = try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [
+            screen(id: 1, frame: rect(0, 0, 1920, 1080), visible: rect(0, 0, 1800, 1050)),
+        ]))
+        XCTAssertEqual(
+            WindowSnapEngine.decide(
+                command: .down,
+                currentFrame: maximize.target,
+                sessionWindowMatchesFocusedWindow: true,
+                session: session,
+                screens: changedLayout
+            ),
+            .noOperation(session: nil, reason: .nothingToRestore)
+        )
+    }
+
+    func testFrameToleranceComparesAllEdgesAndRejectsInvalidTolerance() {
+        let frame: SnapRect<AXGlobalSpace> = rect(10, 20, 100, 200)
+        XCTAssertTrue(WindowSnapEngine.framesMatch(frame, rect(11, 21, 99, 199)))
+        XCTAssertFalse(WindowSnapEngine.framesMatch(frame, rect(11.01, 20, 100, 200)))
+        XCTAssertFalse(WindowSnapEngine.framesMatch(frame, frame, tolerance: -1))
+        XCTAssertFalse(WindowSnapEngine.framesMatch(frame, frame, tolerance: .infinity))
+    }
+
+    func testFailedWriteRetainsOnlyVerifiedFallback() throws {
+        let layout = try makeLayout()
+        let original: SnapRect<AXGlobalSpace> = rect(300, 140, 900, 600)
+        let left = try frameChange(.left, current: original, session: nil, layout: layout)
+        let session = try XCTUnwrap(left.commit.session(afterVerifiedFrame: left.target))
+
+        XCTAssertEqual(
+            WindowSnapEngine.sessionAfterFailedWrite(
+                fallback: session,
+                verifiedFinalFrame: rect(
+                    session.expected.x + 1,
+                    session.expected.y,
+                    session.expected.width - 1,
+                    session.expected.height
+                )
+            )?.original,
+            original
+        )
+        XCTAssertNil(WindowSnapEngine.sessionAfterFailedWrite(
+            fallback: session,
+            verifiedFinalFrame: rect(
+                session.expected.x + 2,
+                session.expected.y,
+                session.expected.width,
+                session.expected.height
+            )
+        ))
+        XCTAssertNil(WindowSnapEngine.sessionAfterFailedWrite(
+            fallback: session,
+            verifiedFinalFrame: nil
+        ))
+    }
+
+    private func makeLayout() throws -> ScreenLayout {
+        try XCTUnwrap(ScreenLayout(screensInNSScreenOrder: [
+            screen(id: 1, frame: rect(0, 0, 1920, 1080), visible: rect(0, 0, 1871, 1050)),
+        ]))
+    }
+
+    private func frameChange(
+        _ command: SnapCommand,
+        current: SnapRect<AXGlobalSpace>,
+        session: SnapSession?,
+        layout: ScreenLayout
+    ) throws -> SnapFrameChange {
+        let decision = WindowSnapEngine.decide(
+            command: command,
+            currentFrame: current,
+            sessionWindowMatchesFocusedWindow: session != nil,
+            session: session,
+            screens: layout
+        )
+        guard case let .setFrame(change) = decision else {
+            XCTFail("Expected a frame change, got \(decision)")
+            throw TestError.unexpectedDecision
+        }
+        return change
+    }
+
+    private func screen(
+        id: UInt32,
+        frame: SnapRect<AppKitGlobalSpace>,
+        visible: SnapRect<AppKitGlobalSpace>
+    ) -> ScreenGeometry {
+        ScreenGeometry(id: ScreenID(rawValue: id), frame: frame, visibleFrame: visible)
+    }
+
+    private func rect<Space: Sendable>(
+        _ x: Double,
+        _ y: Double,
+        _ width: Double,
+        _ height: Double
+    ) -> SnapRect<Space> {
+        SnapRect(x: x, y: y, width: width, height: height)!
+    }
+
+    private enum TestError: Error {
+        case unexpectedDecision
+    }
+}

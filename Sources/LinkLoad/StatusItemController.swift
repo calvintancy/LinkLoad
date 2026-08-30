@@ -8,20 +8,30 @@ final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private let launchAtLogin: LaunchAtLoginModel
+    private let windowSnapping: WindowSnappingFeature
     private var observation: AnyCancellable?
     private var renderedLinkState: PhysicalLinkState?
     private var renderedTitle: String?
     private var renderedAccessibilityValue: String?
 
-    init(store: StatusStore, launchAtLogin: LaunchAtLoginModel) {
+    init(
+        store: StatusStore,
+        launchAtLogin: LaunchAtLoginModel,
+        windowSnapping: WindowSnappingFeature
+    ) {
         self.launchAtLogin = launchAtLogin
+        self.windowSnapping = windowSnapping
         super.init()
 
         popover.behavior = .transient
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentSize = NSSize(width: 292, height: 535)
+        popover.contentSize = NSSize(width: 292, height: 650)
         popover.contentViewController = NSHostingController(
-            rootView: StatusDetailView(store: store, launchAtLogin: launchAtLogin)
+            rootView: StatusDetailView(
+                store: store,
+                launchAtLogin: launchAtLogin,
+                windowSnapping: windowSnapping
+            )
         )
 
         if let button = statusItem.button {
@@ -82,6 +92,7 @@ final class StatusItemController: NSObject {
             popover.performClose(sender)
         } else {
             launchAtLogin.refresh()
+            windowSnapping.refresh()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }

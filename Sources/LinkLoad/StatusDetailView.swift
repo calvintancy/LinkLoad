@@ -5,25 +5,29 @@ import SwiftUI
 struct StatusDetailView: View {
     @ObservedObject var store: StatusStore
     @ObservedObject var launchAtLogin: LaunchAtLoginModel
+    @ObservedObject var windowSnapping: WindowSnappingFeature
 
     private var presentation: StatusPresentation {
         StatusPresentation(state: store.state)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header
-            loadSection
-            Divider()
-            ethernetSection
-            Divider()
-            launchAtLoginSection
-            Divider()
-            footer
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                loadSection
+                Divider()
+                ethernetSection
+                Divider()
+                windowSnappingSection
+                Divider()
+                launchAtLoginSection
+                Divider()
+                footer
+            }
+            .padding(16)
         }
-        .padding(16)
-        .frame(width: 292)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 292, height: 650)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -142,6 +146,72 @@ struct StatusDetailView: View {
             if let errorMessage = launchAtLogin.state.errorMessage {
                 Text("Couldn't update: \(errorMessage)")
                     .font(.system(size: 10))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var windowSnappingSection: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("Window Snapping")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Picker(
+                    "Window Snapping",
+                    selection: Binding(
+                        get: { windowSnapping.state.isEnabled },
+                        set: { enabled in
+                            windowSnapping.setEnabled(enabled)
+                        }
+                    )
+                ) {
+                    Text("Off").tag(false)
+                    Text("On").tag(true)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 92)
+            }
+
+            Text(windowSnapping.state.statusDescription)
+                .font(.system(size: 10))
+                .foregroundStyle(windowSnapping.state.availability == .active ? Color.green : .secondary)
+
+            Text(WindowSnappingFeature.shortcutDescription)
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(.tertiary)
+
+            if windowSnapping.state.isEnabled,
+               windowSnapping.state.permission == .required {
+                Text("Grant access in Privacy & Security > Accessibility, then reopen this panel.")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Grant Access") {
+                    windowSnapping.requestAccessibility()
+                }
+                .font(.system(size: 10, weight: .medium))
+            }
+
+            if windowSnapping.state.canRetryShortcuts {
+                Button("Retry") {
+                    windowSnapping.refresh()
+                }
+                .font(.system(size: 10, weight: .medium))
+            }
+
+            if let problem = windowSnapping.state.shortcutFailure {
+                Text(problem.diagnosticDescription)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let problem = windowSnapping.state.lastActionFailure {
+                Text("Last action: \(problem.diagnosticDescription)")
+                    .font(.system(size: 9))
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }

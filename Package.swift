@@ -16,7 +16,9 @@ let package = Package(
             name: "LinkLoad",
             dependencies: ["LinkLoadCore"],
             linkerSettings: [
+                .linkedFramework("ApplicationServices"),
                 .linkedFramework("AppKit"),
+                .linkedFramework("Carbon"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("Network"),
                 .linkedFramework("SwiftUI"),

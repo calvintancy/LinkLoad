@@ -20,6 +20,30 @@ LinkLoad performs no HTTP probe and sends no telemetry. Wired reachability is
 the route status reported by macOS, not a promise that every website is
 reachable.
 
+## Window snapping
+
+Window Snapping is opt-in and defaults Off. Enable it from the LinkLoad panel,
+then grant LinkLoad access in **System Settings > Privacy & Security >
+Accessibility** when asked. LinkLoad does not request permission at launch and
+does not reserve shortcuts until access has been granted. The enabled choice is
+preserved if permission is missing or another app owns the shortcut.
+
+The shortcut is fixed to `Control + Option + Command + Arrow`. Left and Right
+move the focused ordinary window to that half of its current display. Press Up
+after Left or Right for the matching top quarter, or Down for the bottom
+quarter; another Down from the bottom quarter restores the original frame. Up
+by itself maximizes to the display's usable area, and Down then restores. A
+manual move or resize, focus change, or display-layout change ends the restore
+chain. LinkLoad uses each display's visible area, so the menu bar and Dock stay
+clear.
+
+All four arrow shortcuts are acquired exclusively as one set. If any one is in
+use, LinkLoad releases the others and shows **Shortcut unavailable** with a
+Retry action. Turning Window Snapping Off immediately releases the complete
+set. Accessibility approval is tied to the built app's identity; after an
+ad-hoc rebuild, macOS may require removing and re-adding `/Applications/LinkLoad.app`
+in Accessibility settings.
+
 ## Requirements
 
 - macOS 13 or later

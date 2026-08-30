@@ -23,6 +23,11 @@ private func validatesAtomicWrite(_ configuration: LaunchAgentConfiguration) -> 
     }
 }
 
+private func frameChange(_ decision: SnapDecision) -> SnapFrameChange? {
+    guard case let .setFrame(change) = decision else { return nil }
+    return change
+}
+
 let previous = CPUTicks(user: 100, system: 50, idle: 200, nice: 10)
 let current = CPUTicks(user: 120, system: 60, idle: 250, nice: 20)
 check(
@@ -193,8 +198,124 @@ check(
 )
 check(validatesAtomicWrite(launchAgent), "LaunchAgent atomic temporary-file write")
 
+let snapScreen = ScreenGeometry(
+    id: ScreenID(rawValue: 1),
+    frame: SnapRect<AppKitGlobalSpace>(x: 0, y: 0, width: 1_920, height: 1_080)!,
+    visibleFrame: SnapRect<AppKitGlobalSpace>(x: 0, y: 0, width: 1_871, height: 1_050)!
+)
+let snapLayout = ScreenLayout(screensInNSScreenOrder: [snapScreen])!
+let originalWindow = SnapRect<AXGlobalSpace>(x: 240, y: 180, width: 700, height: 500)!
+check(
+    snapLayout.target(for: .half(.left), relativeToAXWindow: originalWindow)
+        == SnapRect<AXGlobalSpace>(x: 0, y: 30, width: 935.5, height: 1_050)!,
+    "Odd-width left half preserves fractional points"
+)
+check(
+    snapLayout.target(for: .quarter(.right, .bottom), relativeToAXWindow: originalWindow)
+        == SnapRect<AXGlobalSpace>(x: 935.5, y: 555, width: 935.5, height: 525)!,
+    "Bottom-right quarter uses the visible frame"
+)
+let converted = snapLayout.axFrame(fromAppKit: SnapRect<AppKitGlobalSpace>(
+    x: -200,
+    y: 1_200,
+    width: 100,
+    height: 50
+)!)
+check(
+    converted == SnapRect<AXGlobalSpace>(x: -200, y: -170, width: 100, height: 50)!
+        && snapLayout.appKitFrame(fromAX: converted)
+            == SnapRect<AppKitGlobalSpace>(x: -200, y: 1_200, width: 100, height: 50)!,
+    "AX and AppKit global conversion round trips"
+)
+check(
+    WindowSnapEngine.decide(
+        command: .down,
+        currentFrame: originalWindow,
+        sessionWindowMatchesFocusedWindow: false,
+        session: nil,
+        screens: snapLayout
+    ) == .noOperation(session: nil, reason: .nothingToRestore),
+    "Down without a snap session is a no-op"
+)
+
+let leftChange = frameChange(WindowSnapEngine.decide(
+    command: .left,
+    currentFrame: originalWindow,
+    sessionWindowMatchesFocusedWindow: false,
+    session: nil,
+    screens: snapLayout
+))
+let leftSession = leftChange.flatMap {
+    $0.commit.session(afterVerifiedFrame: $0.target)
+}
+check(leftSession?.original == originalWindow, "First snap captures the original frame")
+let topChange = leftChange.flatMap { left in
+    leftSession.flatMap { session in
+        frameChange(WindowSnapEngine.decide(
+            command: .up,
+            currentFrame: left.target,
+            sessionWindowMatchesFocusedWindow: true,
+            session: session,
+            screens: snapLayout
+        ))
+    }
+}
+let topSession = topChange.flatMap { $0.commit.session(afterVerifiedFrame: $0.target) }
+check(topSession?.placement == .quarter(.left, .top), "Left then Up selects the top-left quarter")
+let bottomChange = topChange.flatMap { top in
+    topSession.flatMap { session in
+        frameChange(WindowSnapEngine.decide(
+            command: .down,
+            currentFrame: top.target,
+            sessionWindowMatchesFocusedWindow: true,
+            session: session,
+            screens: snapLayout
+        ))
+    }
+}
+let bottomSession = bottomChange.flatMap { $0.commit.session(afterVerifiedFrame: $0.target) }
+check(
+    bottomSession?.placement == .quarter(.left, .bottom),
+    "Top quarter then Down selects the bottom quarter"
+)
+let restoreChange = bottomChange.flatMap { bottom in
+    bottomSession.flatMap { session in
+        frameChange(WindowSnapEngine.decide(
+            command: .down,
+            currentFrame: bottom.target,
+            sessionWindowMatchesFocusedWindow: true,
+            session: session,
+            screens: snapLayout
+        ))
+    }
+}
+check(
+    restoreChange?.target == originalWindow
+        && restoreChange?.commit.session(afterVerifiedFrame: originalWindow) == nil,
+    "Second Down restores and clears the chain"
+)
+check(
+    WindowSnapEngine.framesMatch(
+        originalWindow,
+        SnapRect<AXGlobalSpace>(x: 241, y: 181, width: 699, height: 499)!
+    ) && !WindowSnapEngine.framesMatch(
+        originalWindow,
+        SnapRect<AXGlobalSpace>(x: 242, y: 180, width: 700, height: 500)!
+    ),
+    "Snap frame comparison uses a one-point edge tolerance"
+)
+let changedVisibleScreen = ScreenGeometry(
+    id: ScreenID(rawValue: 1),
+    frame: snapScreen.frame,
+    visibleFrame: SnapRect<AppKitGlobalSpace>(x: 0, y: 0, width: 1_800, height: 1_050)!
+)
+check(
+    ScreenLayout(screensInNSScreenOrder: [changedVisibleScreen])!.id != snapLayout.id,
+    "Visible-frame changes alter exact screen layout identity"
+)
+
 if failures.isEmpty {
-    print("LinkLoad core checks passed (23 checks)")
+    print("LinkLoad core checks passed (33 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")
