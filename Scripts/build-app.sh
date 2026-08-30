@@ -25,7 +25,7 @@ chmod 755 "$contents_dir/MacOS/LinkLoad"
 plutil -lint "$contents_dir/Info.plist"
 test -x "$contents_dir/MacOS/LinkLoad"
 if [ "${UNIVERSAL:-0}" = "1" ]; then
-    lipo -verify_arch arm64 x86_64 "$contents_dir/MacOS/LinkLoad"
+    lipo "$contents_dir/MacOS/LinkLoad" -verify_arch arm64 x86_64
 fi
 
 codesign --force --sign - "$app_dir"
