@@ -65,6 +65,13 @@ struct StatusDetailView: View {
                     ? store.state.gpu.coverageDescription
                     : nil
             )
+            LoadRow(
+                name: "RAM",
+                reading: store.state.memory,
+                isLeader: false,
+                tint: .purple,
+                displaysTintWhenNotLeader: true
+            )
         }
     }
 
@@ -171,6 +178,7 @@ private struct LoadRow: View {
     let isLeader: Bool
     let tint: Color
     var footnote: String?
+    var displaysTintWhenNotLeader = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -190,11 +198,7 @@ private struct LoadRow: View {
                     .contentTransition(.numericText())
             }
 
-            ProgressView(value: Double(reading.percentage ?? 0), total: 100)
-                .progressViewStyle(.linear)
-                .tint(isLeader ? tint : .secondary.opacity(0.55))
-                .accessibilityLabel(name)
-                .accessibilityValue(reading.accessibilityDescription(resource: name))
+            progress
 
             if let footnote {
                 Text(footnote)
@@ -202,6 +206,34 @@ private struct LoadRow: View {
                     .foregroundStyle(.tertiary)
             }
         }
+    }
+
+    @ViewBuilder
+    private var progress: some View {
+        if let percentage = reading.percentage {
+            ProgressView(value: Double(percentage), total: 100)
+                .progressViewStyle(.linear)
+                .tint(progressTint)
+                .accessibilityLabel(name)
+                .accessibilityValue(reading.accessibilityDescription(resource: name))
+        } else {
+            Capsule()
+                .fill(Color.secondary.opacity(0.08))
+                .overlay {
+                    Capsule()
+                        .stroke(
+                            progressTint.opacity(0.7),
+                            style: StrokeStyle(lineWidth: 1, dash: [3, 3])
+                        )
+                }
+                .frame(height: 4)
+                .accessibilityLabel(name)
+                .accessibilityValue(reading.accessibilityDescription(resource: name))
+        }
+    }
+
+    private var progressTint: Color {
+        isLeader || displaysTintWhenNotLeader ? tint : .secondary.opacity(0.55)
     }
 }
 

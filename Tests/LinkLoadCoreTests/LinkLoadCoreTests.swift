@@ -62,6 +62,105 @@ final class GPUPerformanceParserTests: XCTestCase {
     }
 }
 
+final class PhysicalMemoryOccupancyTests: XCTestCase {
+    func testUsesTopFormulaAndRounds() {
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: 10,
+                inactivePages: 20,
+                activePages: 30,
+                compressorPages: 5,
+                pageSizeBytes: 4_096,
+                physicalMemoryBytes: 409_600
+            ),
+            .available(65)
+        )
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: 1,
+                inactivePages: 1,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 1,
+                physicalMemoryBytes: 3
+            ),
+            .available(67)
+        )
+    }
+
+    func testZeroOccupancyIsAvailableButInvalidSizesAreNot() {
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: 0,
+                inactivePages: 0,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 4_096,
+                physicalMemoryBytes: 409_600
+            ),
+            .available(0)
+        )
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: 1,
+                inactivePages: 0,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 0,
+                physicalMemoryBytes: 1
+            ),
+            .unavailable
+        )
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: 1,
+                inactivePages: 0,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 1,
+                physicalMemoryBytes: 0
+            ),
+            .unavailable
+        )
+    }
+
+    func testCheckedArithmeticAndOverCapacityClamping() {
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: UInt64.max,
+                inactivePages: 1,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 1,
+                physicalMemoryBytes: 1
+            ),
+            .unavailable
+        )
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: UInt64.max,
+                inactivePages: 0,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 2,
+                physicalMemoryBytes: 1
+            ),
+            .unavailable
+        )
+        XCTAssertEqual(
+            PhysicalMemoryOccupancy.reading(
+                wiredPages: UInt64.max,
+                inactivePages: 0,
+                activePages: 0,
+                compressorPages: 0,
+                pageSizeBytes: 1,
+                physicalMemoryBytes: 1
+            ),
+            .available(100)
+        )
+    }
+}
+
 final class EthernetReducerTests: XCTestCase {
     func testAggregateAndPrimaryAdapter() {
         let connected = EthernetAdapter(
@@ -116,14 +215,16 @@ final class EthernetReducerTests: XCTestCase {
 }
 
 final class SystemLoadReducerTests: XCTestCase {
-    func testLoadEventUpdatesCPUAndGPUAtomicallyAndIsIdempotent() {
+    func testLoadEventUpdatesCPUAndGPURAMAtomicallyAndIsIdempotent() {
         let snapshot = SystemLoadSnapshot(
             cpu: .available(41),
-            gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
+            gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1),
+            memory: .available(65)
         )
         var state = TelemetryState(
             cpu: .available(10),
-            gpu: .init(reading: .available(20))
+            gpu: .init(reading: .available(20)),
+            memory: .available(30)
         )
 
         XCTAssertTrue(TelemetryReducer.reduce(&state, event: .load(snapshot)))
@@ -133,6 +234,7 @@ final class SystemLoadReducerTests: XCTestCase {
             state.gpu,
             GPULoadSnapshot(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
         )
+        XCTAssertEqual(state.memory, .available(65))
         XCTAssertFalse(TelemetryReducer.reduce(&state, event: .load(snapshot)))
     }
 }
@@ -240,6 +342,20 @@ final class StatusPresentationTests: XCTestCase {
         XCTAssertEqual(
             StatusPresentation.dominant(cpu: .warmingUp, gpu: .warmingUp),
             DominantLoad(resource: .cpu, reading: .warmingUp)
+        )
+    }
+
+    func testFullRAMDoesNotAffectMenuTitle() {
+        let presentation = StatusPresentation(state: TelemetryState(
+            cpu: .available(10),
+            gpu: .init(reading: .available(20)),
+            memory: .available(100)
+        ))
+
+        XCTAssertEqual(presentation.title, "G 20%")
+        XCTAssertEqual(
+            presentation.dominantLoad,
+            DominantLoad(resource: .gpu, reading: .available(20))
         )
     }
 

@@ -1,16 +1,20 @@
 # LinkLoad
 
 LinkLoad is a lightweight, native macOS menu bar monitor for wired Ethernet,
-CPU load, and best-effort GPU load.
+CPU load, best-effort GPU load, and physical RAM occupancy.
 
 The menu bar keeps Ethernet visible and shows the higher of CPU and GPU
 utilization with a compact source marker such as `C 72%` or `G 84%`. CPU wins
-equal ties. The detail panel keeps both readings separate and reports physical
-Ethernet link state, IP addressing, and wired route reachability.
+equal ties. The detail panel keeps CPU, GPU, and RAM separate and reports
+physical Ethernet link state, IP addressing, and wired route reachability.
 
 CPU load is a 0-100% aggregate across the whole CPU, not a per-core maximum.
 GPU load is the busiest valid 0-100% reading when macOS reports more than one
 accelerator.
+
+RAM follows Apple `top`'s physical-memory occupancy definition: wired, active,
+inactive, and compressor pages divided by installed physical memory. It is not
+memory pressure or swap usage, and it never changes the CPU/GPU menu title.
 
 LinkLoad performs no HTTP probe and sends no telemetry. Wired reachability is
 the route status reported by macOS, not a promise that every website is

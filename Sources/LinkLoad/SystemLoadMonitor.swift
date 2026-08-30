@@ -8,6 +8,7 @@ final class SystemLoadMonitor: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var cpuCalculator = CPULoadCalculator()
     private let gpuReader = IORegistryGPUReader()
+    private let memoryReader = HostMemoryReader()
 
     init(deliver: @escaping @Sendable (TelemetryEvent) -> Void) {
         self.deliver = deliver
@@ -46,7 +47,9 @@ final class SystemLoadMonitor: @unchecked Sendable {
         } else {
             cpu = .unavailable
         }
-        deliver(.load(SystemLoadSnapshot(cpu: cpu, gpu: gpuReader.read())))
+        let gpu = gpuReader.read()
+        let memory = memoryReader.read()
+        deliver(.load(SystemLoadSnapshot(cpu: cpu, gpu: gpu, memory: memory)))
     }
 
     private static func readCPUTicks() -> CPUTicks? {

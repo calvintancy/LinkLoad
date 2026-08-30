@@ -51,6 +51,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         print("menu=\(presentation.ethernetSymbolName) \(presentation.title)")
         print("cpu=\(state.cpu.shortValue)")
         print("gpu=\(state.gpu.reading.shortValue) [\(state.gpu.coverageDescription)]")
+        print("ram=\(state.memory.shortValue)")
         print("ethernet=\(state.ethernet.aggregateLink.displayName)")
         print("wired_route=\(state.ethernet.route.displayName)")
         print("launch_at_login=\(launchAtLogin.state.diagnosticDescription)")

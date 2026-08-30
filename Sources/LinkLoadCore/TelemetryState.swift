@@ -1,13 +1,16 @@
 public struct SystemLoadSnapshot: Equatable, Sendable {
     public let cpu: LoadReading
     public let gpu: GPULoadSnapshot
+    public let memory: LoadReading
 
     public init(
         cpu: LoadReading = .warmingUp,
-        gpu: GPULoadSnapshot = .init(reading: .warmingUp)
+        gpu: GPULoadSnapshot = .init(reading: .warmingUp),
+        memory: LoadReading = .warmingUp
     ) {
         self.cpu = cpu
         self.gpu = gpu
+        self.memory = memory
     }
 }
 
@@ -17,13 +20,15 @@ public struct TelemetryState: Equatable, Sendable {
 
     public var cpu: LoadReading { load.cpu }
     public var gpu: GPULoadSnapshot { load.gpu }
+    public var memory: LoadReading { load.memory }
 
     public init(
         cpu: LoadReading = .warmingUp,
         gpu: GPULoadSnapshot = .init(reading: .warmingUp),
+        memory: LoadReading = .warmingUp,
         ethernet: EthernetSnapshot = .init()
     ) {
-        load = SystemLoadSnapshot(cpu: cpu, gpu: gpu)
+        load = SystemLoadSnapshot(cpu: cpu, gpu: gpu, memory: memory)
         self.ethernet = ethernet
     }
 

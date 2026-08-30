@@ -30,6 +30,87 @@ check(
     "CPU delta utilization"
 )
 check(CPUTicks.utilization(from: previous, to: previous) == nil, "CPU zero delta")
+
+let memory = PhysicalMemoryOccupancy.reading(
+    wiredPages: 10,
+    inactivePages: 20,
+    activePages: 30,
+    compressorPages: 5,
+    pageSizeBytes: 4_096,
+    physicalMemoryBytes: 409_600
+)
+check(memory == .available(65), "RAM top-style occupancy")
+check(
+    PhysicalMemoryOccupancy.reading(
+        wiredPages: 1,
+        inactivePages: 1,
+        activePages: 0,
+        compressorPages: 0,
+        pageSizeBytes: 1,
+        physicalMemoryBytes: 3
+    ) == .available(67),
+    "RAM occupancy rounding"
+)
+check(
+    PhysicalMemoryOccupancy.reading(
+        wiredPages: 0,
+        inactivePages: 0,
+        activePages: 0,
+        compressorPages: 0,
+        pageSizeBytes: 4_096,
+        physicalMemoryBytes: 409_600
+    ) == .available(0),
+    "Measured zero RAM remains available"
+)
+check(
+    PhysicalMemoryOccupancy.reading(
+        wiredPages: 1,
+        inactivePages: 0,
+        activePages: 0,
+        compressorPages: 0,
+        pageSizeBytes: 0,
+        physicalMemoryBytes: 1
+    ) == .unavailable
+        && PhysicalMemoryOccupancy.reading(
+            wiredPages: 1,
+            inactivePages: 0,
+            activePages: 0,
+            compressorPages: 0,
+            pageSizeBytes: 1,
+            physicalMemoryBytes: 0
+        ) == .unavailable,
+    "Invalid RAM sizes are unavailable"
+)
+check(
+    PhysicalMemoryOccupancy.reading(
+        wiredPages: UInt64.max,
+        inactivePages: 1,
+        activePages: 0,
+        compressorPages: 0,
+        pageSizeBytes: 1,
+        physicalMemoryBytes: 1
+    ) == .unavailable
+        && PhysicalMemoryOccupancy.reading(
+            wiredPages: UInt64.max,
+            inactivePages: 0,
+            activePages: 0,
+            compressorPages: 0,
+            pageSizeBytes: 2,
+            physicalMemoryBytes: 1
+        ) == .unavailable,
+    "RAM arithmetic overflow is unavailable"
+)
+check(
+    PhysicalMemoryOccupancy.reading(
+        wiredPages: UInt64.max,
+        inactivePages: 0,
+        activePages: 0,
+        compressorPages: 0,
+        pageSizeBytes: 1,
+        physicalMemoryBytes: 1
+    ) == .available(100),
+    "Over-capacity RAM clamps safely"
+)
 check(
     StatusPresentation.dominant(cpu: .available(72), gpu: .available(72)).resource == .cpu,
     "CPU wins equal tie"
@@ -58,15 +139,26 @@ check(
 
 let load = SystemLoadSnapshot(
     cpu: .available(41),
-    gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
+    gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1),
+    memory: memory
 )
 var telemetry = TelemetryState(
     cpu: .available(10),
-    gpu: .init(reading: .available(20))
+    gpu: .init(reading: .available(20)),
+    memory: .available(30)
 )
 check(TelemetryReducer.reduce(&telemetry, event: .load(load)), "Atomic load event changes state")
-check(telemetry.load == load, "Atomic load event updates CPU and GPU together")
+check(telemetry.load == load, "Atomic load event updates CPU, GPU, and RAM together")
+check(telemetry.memory == memory, "RAM state projection")
 check(!TelemetryReducer.reduce(&telemetry, event: .load(load)), "Atomic load event is idempotent")
+check(
+    StatusPresentation(state: TelemetryState(
+        cpu: .available(10),
+        gpu: .init(reading: .available(20)),
+        memory: .available(100)
+    )).title == "G 20%",
+    "RAM never becomes the menu title"
+)
 
 let launchAgent = LaunchAgentConfiguration(
     executablePath: "/Applications/LinkLoad.app/Contents/MacOS/LinkLoad"
@@ -102,7 +194,7 @@ check(
 check(validatesAtomicWrite(launchAgent), "LaunchAgent atomic temporary-file write")
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (15 checks)")
+    print("LinkLoad core checks passed (23 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

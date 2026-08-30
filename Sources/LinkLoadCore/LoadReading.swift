@@ -7,8 +7,8 @@ public enum LoadReading: Equatable, Sendable {
 
     public static func percentage(_ value: Double) -> LoadReading {
         guard value.isFinite else { return .unavailable }
-        let rounded = Int(value.rounded())
-        return .available(min(100, max(0, rounded)))
+        let clamped = min(100, max(0, value))
+        return .available(Int(clamped.rounded()))
     }
 
     public var percentage: Int? {

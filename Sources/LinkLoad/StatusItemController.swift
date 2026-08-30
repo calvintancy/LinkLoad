@@ -19,7 +19,7 @@ final class StatusItemController: NSObject {
 
         popover.behavior = .transient
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentSize = NSSize(width: 292, height: 475)
+        popover.contentSize = NSSize(width: 292, height: 535)
         popover.contentViewController = NSHostingController(
             rootView: StatusDetailView(store: store, launchAtLogin: launchAtLogin)
         )
