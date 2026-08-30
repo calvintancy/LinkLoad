@@ -4,6 +4,8 @@ import LinkLoadCore
 
 @MainActor
 final class AccessibilityWindowClient {
+    private static let postWriteAdjustmentTolerance = 8.0
+
     struct FocusedWindow {
         fileprivate let element: AXUIElement
         let frame: SnapRect<AXGlobalSpace>
@@ -203,7 +205,11 @@ final class AccessibilityWindowClient {
         }
 
         switch frame(of: resolved.element) {
-        case let .success(actual) where WindowSnapEngine.framesMatch(actual, target):
+        case let .success(actual) where WindowSnapEngine.framesMatch(
+            actual,
+            target,
+            tolerance: Self.postWriteAdjustmentTolerance
+        ):
             return .verified(actual)
         case .success:
             return failedAfterMutation(
