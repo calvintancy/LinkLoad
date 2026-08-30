@@ -3,6 +3,33 @@ import LinkLoadCore
 
 private let linkLoadHotKeySignature: OSType = 0x4C4C_534E
 
+enum WindowSnapShortcut {
+    enum Modifier: String, CaseIterable, Sendable {
+        case control = "Control"
+        case command = "Command"
+    }
+
+    static let keyDisplayName = "Arrow"
+    static let displayDescription =
+        (Modifier.allCases.map(\.rawValue) + [keyDisplayName])
+            .joined(separator: " + ")
+}
+
+private extension WindowSnapShortcut.Modifier {
+    var carbonFlag: UInt32 {
+        switch self {
+        case .control: UInt32(controlKey)
+        case .command: UInt32(cmdKey)
+        }
+    }
+}
+
+private extension WindowSnapShortcut {
+    static var carbonModifierFlags: UInt32 {
+        Modifier.allCases.reduce(0) { $0 | $1.carbonFlag }
+    }
+}
+
 private func linkLoadCarbonHotKeyHandler(
     _ nextHandler: EventHandlerCallRef?,
     _ event: EventRef?,
@@ -59,7 +86,7 @@ final class CarbonHotKeyRegistry {
                 var reference: EventHotKeyRef?
                 let status = RegisterEventHotKey(
                     keyCode,
-                    UInt32(controlKey | optionKey | cmdKey),
+                    WindowSnapShortcut.carbonModifierFlags,
                     identifier,
                     GetApplicationEventTarget(),
                     OptionBits(kEventHotKeyExclusive),

@@ -125,7 +125,7 @@ final class WindowSnappingFeature: NSObject, ObservableObject {
         }
     }
 
-    static let shortcutDescription = "Control + Option + Command + Arrow"
+    static let shortcutDescription = WindowSnapShortcut.displayDescription
 
     @Published private(set) var state: State
 

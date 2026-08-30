@@ -28,14 +28,15 @@ Accessibility** when asked. LinkLoad does not request permission at launch and
 does not reserve shortcuts until access has been granted. The enabled choice is
 preserved if permission is missing or another app owns the shortcut.
 
-The shortcut is fixed to `Control + Option + Command + Arrow`. Left and Right
-move the focused ordinary window to that half of its current display. Press Up
-after Left or Right for the matching top quarter, or Down for the bottom
-quarter; another Down from the bottom quarter restores the original frame. Up
-by itself maximizes to the display's usable area, and Down then restores. A
-manual move or resize, focus change, or display-layout change ends the restore
-chain. LinkLoad uses each display's visible area, so the menu bar and Dock stay
-clear.
+The shortcut is fixed to `Control + Command + Arrow`. It avoids the Option key
+because Terminal profiles can map Option to Meta. Left and Right move the
+focused ordinary window to that half of its current display.
+Press Up after Left or Right for the matching top quarter, or Down for the
+bottom quarter; another Down from the bottom quarter restores the original
+frame. Up by itself maximizes to the display's usable area, and Down then
+restores. A manual move or resize, focus change, or display-layout change ends
+the restore chain. LinkLoad uses each display's visible area, so the menu bar
+and Dock stay clear.
 
 All four arrow shortcuts are acquired exclusively as one set. If another app
 has registered any one as a global hotkey, LinkLoad releases the others and
