@@ -1,7 +1,7 @@
 import Carbon
 import LinkLoadCore
 
-private let linkLoadHotKeySignature: OSType = 0x4C4C_534E // LLSN
+private let linkLoadHotKeySignature: OSType = 0x4C4C_534E
 
 private func linkLoadCarbonHotKeyHandler(
     _ nextHandler: EventHandlerCallRef?,
@@ -149,6 +149,9 @@ final class CarbonHotKeyRegistry {
             )
             let (status, reference) = calls.registerHotKey(keyCode, hotKeyID)
             guard status == noErr, let reference else {
+                if let reference {
+                    registrations.append(Registration(command: command, reference: reference))
+                }
                 let primary: WindowSnappingFeature.Problem
                 if status == eventHotKeyExistsErr {
                     primary = problem(

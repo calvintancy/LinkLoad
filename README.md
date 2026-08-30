@@ -37,12 +37,12 @@ manual move or resize, focus change, or display-layout change ends the restore
 chain. LinkLoad uses each display's visible area, so the menu bar and Dock stay
 clear.
 
-All four arrow shortcuts are acquired exclusively as one set. If any one is in
-use, LinkLoad releases the others and shows **Shortcut unavailable** with a
-Retry action. Turning Window Snapping Off immediately releases the complete
-set. Accessibility approval is tied to the built app's identity; after an
-ad-hoc rebuild, macOS may require removing and re-adding `/Applications/LinkLoad.app`
-in Accessibility settings.
+All four arrow shortcuts are acquired exclusively as one set. If another app
+has registered any one as a global hotkey, LinkLoad releases the others and
+shows **Shortcut unavailable** with a Retry action. Turning Window Snapping Off
+immediately releases the complete set. Accessibility approval is tied to the
+built app's identity; after an ad-hoc rebuild, macOS may require removing and
+re-adding `/Applications/LinkLoad.app` in Accessibility settings.
 
 ## Requirements
 
