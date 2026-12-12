@@ -5,6 +5,7 @@ import LinkLoadCore
 @MainActor
 final class AccessibilityWindowClient {
     private static let postWriteAdjustmentTolerance = 8.0
+    private static let enhancedUserInterfaceAttribute = "AXEnhancedUserInterface"
 
     struct FocusedWindow {
         fileprivate let element: AXUIElement
@@ -196,6 +197,17 @@ final class AccessibilityWindowClient {
             return unchangedFailure(problem, finalFrame: resolved.frame)
         }
 
+        let suspendedApplication = suspendEnhancedUserInterface(of: resolved.element)
+        defer {
+            if let suspendedApplication {
+                AXUIElementSetAttributeValue(
+                    suspendedApplication,
+                    Self.enhancedUserInterfaceAttribute as CFString,
+                    kCFBooleanTrue
+                )
+            }
+        }
+
         if let primary = apply(target, to: resolved.element, stopAfterFailure: true) {
             return failedAfterMutation(
                 primary: primary,
@@ -335,6 +347,33 @@ final class AccessibilityWindowClient {
             return .init(summary: "The focused window's \(name) cannot be changed")
         }
         return nil
+    }
+
+    // Assistive tools and automation agents turn on AXEnhancedUserInterface,
+    // which makes AppKit animate Accessibility frame writes. Back-to-back
+    // writes then collide and the read-back sees an in-between frame, so it is
+    // turned off for the write and back on afterwards. Setting it reports
+    // kAXErrorNotImplemented even when the change takes effect.
+    private func suspendEnhancedUserInterface(of window: AXUIElement) -> AXUIElement? {
+        var processIdentifier: pid_t = 0
+        guard AXUIElementGetPid(window, &processIdentifier) == .success else { return nil }
+        let application = AXUIElementCreateApplication(processIdentifier)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            application,
+            Self.enhancedUserInterfaceAttribute as CFString,
+            &value
+        ) == .success,
+            value as? Bool == true
+        else {
+            return nil
+        }
+        AXUIElementSetAttributeValue(
+            application,
+            Self.enhancedUserInterfaceAttribute as CFString,
+            kCFBooleanFalse
+        )
+        return application
     }
 
     private func apply(
