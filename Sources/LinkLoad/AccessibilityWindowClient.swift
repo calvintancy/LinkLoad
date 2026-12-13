@@ -403,10 +403,13 @@ final class AccessibilityWindowClient {
         to element: AXUIElement,
         stopAfterFailure: Bool
     ) -> WindowSnappingFeature.Problem? {
+        // Size first and last, as yabai does and Rectangle does by default. Moving
+        // first can push a wide window past the screen edge, and Terminal then
+        // sizes it wrongly.
         let operations: [() -> WindowSnappingFeature.Problem?] = [
-            { self.setPosition(frame, on: element) },
             { self.setSize(frame, on: element) },
             { self.setPosition(frame, on: element) },
+            { self.setSize(frame, on: element) },
         ]
         var firstFailure: WindowSnappingFeature.Problem?
         for operation in operations {
