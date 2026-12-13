@@ -6,6 +6,7 @@ struct StatusDetailView: View {
     @ObservedObject var store: StatusStore
     @ObservedObject var launchAtLogin: LaunchAtLoginModel
     @ObservedObject var windowSnapping: WindowSnappingFeature
+    let topApps: TopAppsModel
 
     private var presentation: StatusPresentation {
         StatusPresentation(state: store.state)
@@ -19,6 +20,8 @@ struct StatusDetailView: View {
                     slowingDownNotice
                 }
                 loadSection
+                Divider()
+                TopAppsSection(model: topApps)
                 Divider()
                 NetworkSection(
                     network: store.state.network,
@@ -34,7 +37,7 @@ struct StatusDetailView: View {
             }
             .padding(16)
         }
-        .frame(width: 292, height: 650)
+        .frame(width: 292, height: 760)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 

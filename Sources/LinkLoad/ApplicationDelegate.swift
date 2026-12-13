@@ -6,6 +6,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private let store = StatusStore()
     private let launchAtLogin = LaunchAtLoginModel()
     private let windowSnapping = WindowSnappingFeature()
+    private let topApps = TopAppsModel()
     private var loadMonitor: SystemLoadMonitor?
     private var networkMonitor: NetworkMonitor?
     private var statusController: StatusItemController?
@@ -15,7 +16,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         statusController = StatusItemController(
             store: store,
             launchAtLogin: launchAtLogin,
-            windowSnapping: windowSnapping
+            windowSnapping: windowSnapping,
+            topApps: topApps
         )
         windowSnapping.start()
 
@@ -34,6 +36,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         networkMonitor.start()
 
         if ProcessInfo.processInfo.environment["LINKLOAD_DIAGNOSTICS"] == "1" {
+            topApps.start()
             diagnosticTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 guard let self, !Task.isCancelled else { return }
@@ -66,6 +69,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         print("active_connection=\(active.map { "\($0.kind.displayName) \($0.bsdName)" } ?? "none")")
         print("route=\(state.network.route.displayName)")
         print("speed=\(state.throughput.text ?? "none")")
+        let topCPU = TopAppsCalculator.top(topApps.apps, by: .cpu).map { "\($0.name) \($0.cpuText)" }
+        let topMemory = TopAppsCalculator.top(topApps.apps, by: .memory).map { "\($0.name) \($0.memoryText)" }
+        print("top_cpu=\(topCPU.joined(separator: ", "))")
+        print("top_memory=\(topMemory.joined(separator: ", "))")
         print("launch_at_login=\(launchAtLogin.state.diagnosticDescription)")
         print("window_snapping_intent=\(windowSnapping.state.intentDiagnostic)")
         print("window_snapping_permission=\(windowSnapping.state.permissionDiagnostic)")

@@ -9,6 +9,7 @@ final class StatusItemController: NSObject {
     private let popover = NSPopover()
     private let launchAtLogin: LaunchAtLoginModel
     private let windowSnapping: WindowSnappingFeature
+    private let topApps: TopAppsModel
     private var observation: AnyCancellable?
     private var renderedSymbolName: String?
     private var renderedTitle: String?
@@ -17,20 +18,24 @@ final class StatusItemController: NSObject {
     init(
         store: StatusStore,
         launchAtLogin: LaunchAtLoginModel,
-        windowSnapping: WindowSnappingFeature
+        windowSnapping: WindowSnappingFeature,
+        topApps: TopAppsModel
     ) {
         self.launchAtLogin = launchAtLogin
         self.windowSnapping = windowSnapping
+        self.topApps = topApps
         super.init()
 
         popover.behavior = .transient
+        popover.delegate = self
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentSize = NSSize(width: 292, height: 650)
+        popover.contentSize = NSSize(width: 292, height: 760)
         popover.contentViewController = NSHostingController(
             rootView: StatusDetailView(
                 store: store,
                 launchAtLogin: launchAtLogin,
-                windowSnapping: windowSnapping
+                windowSnapping: windowSnapping,
+                topApps: topApps
             )
         )
 
@@ -94,5 +99,16 @@ final class StatusItemController: NSObject {
             windowSnapping.refresh()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
+    }
+}
+
+extension StatusItemController: NSPopoverDelegate {
+    func popoverWillShow(_ notification: Notification) {
+        topApps.start()
+    }
+
+    /// Also runs when the panel closes because the user clicked elsewhere.
+    func popoverDidClose(_ notification: Notification) {
+        topApps.stop()
     }
 }

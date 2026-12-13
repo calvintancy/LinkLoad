@@ -60,6 +60,15 @@ new release ZIP and replace the existing app in `/Applications`.
   physical memory. The bar's colour shows macOS memory pressure: green for
   normal, yellow for high, red for critical. RAM never changes the CPU or GPU
   label in the menu bar.
+- Top apps lists the three apps using the most CPU or memory. CPU is each
+  app's share of the whole Mac, so 100% means every core is busy. Helper
+  processes count toward their app, so a browser's tabs add up under the
+  browser. Safari's web pages run in shared WebKit processes, so they appear
+  as `com.apple.WebKit.WebContent` rather than under Safari. Memory is
+  resident memory, which can differ from Activity Monitor's Memory column.
+  Only your own processes are listed, so system services such as
+  WindowServer do not appear. LinkLoad leaves itself out, and it samples
+  only while the panel is open.
 - Network shows the connection macOS is using now (Ethernet or Wi-Fi), each
   adapter's link state and local IP addresses, and the route state reported by
   macOS. **Reachable** means macOS has a route over the active connection. It

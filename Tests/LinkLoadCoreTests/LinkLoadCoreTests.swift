@@ -363,6 +363,77 @@ final class ThermalNoticeTests: XCTestCase {
     }
 }
 
+final class TopAppsTests: XCTestCase {
+    private static let chrome = "/Applications/Google Chrome.app"
+    private static let chromeMain = chrome + "/Contents/MacOS/Google Chrome"
+    private static let chromeHelper = chrome + "/Contents/Frameworks/Google Chrome Framework.framework/Versions/131.0.6778.86/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"
+
+    func testAttributesProcessesToTheOutermostApp() {
+        XCTAssertEqual(AppAttribution.appBundlePath(forExecutable: Self.chromeHelper), Self.chrome)
+        XCTAssertEqual(AppAttribution.appBundlePath(forExecutable: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"),
+                       "/System/Library/CoreServices/Finder.app")
+        XCTAssertNil(AppAttribution.appBundlePath(forExecutable: "/usr/libexec/trustd"))
+        XCTAssertNil(AppAttribution.appBundlePath(forExecutable: "/Users/me/my.apps/tool"))
+    }
+
+    func testGroupsHelpersUnderTheirAppAndNamesOtherProcessesByFile() {
+        var calculator = TopAppsCalculator()
+        let apps = calculator.sample([process(10, Self.chromeMain, cpu: 0, mib: 200), process(11, Self.chromeHelper, cpu: 0, mib: 100),
+                                      process(20, "/usr/libexec/trustd", cpu: 0, mib: 10)],
+                                     uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 99)
+        XCTAssertEqual(apps.count, 2)
+        XCTAssertEqual(apps.first { $0.path == Self.chrome },
+                       AppUsage(path: Self.chrome, name: "Google Chrome", isApp: true, cpuPercent: nil, residentBytes: 300 * 1_048_576))
+        XCTAssertEqual(apps.first { $0.path == "/usr/libexec/trustd" }?.name, "trustd")
+    }
+
+    func testCPUShareOfTheWholeMacStartsAtTheSecondSample() throws {
+        var calculator = TopAppsCalculator()
+        let first = calculator.sample([process(10, Self.chromeMain, cpu: 5_000_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 1_000_000_000, mib: 1)],
+                                      uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 99)
+        XCTAssertNil(first.first?.cpuPercent)
+        let apps = calculator.sample([process(10, Self.chromeMain, cpu: 6_000_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 1_600_000_000, mib: 1)],
+                                     uptimeNanoseconds: 2_000_000_000, logicalCPUCount: 4, excludingPID: 99)
+        XCTAssertEqual(try XCTUnwrap(apps.first?.cpuPercent), 20, accuracy: 0.001)   // 1.6 s of CPU in 2 s on 4 cores
+        XCTAssertEqual(apps.first?.cpuText, "20.0%")
+    }
+
+    func testLeavesOutLinkLoadAndIgnoresAReusedProcessID() throws {
+        var calculator = TopAppsCalculator()
+        let linkload = "/Applications/LinkLoad.app/Contents/MacOS/LinkLoad"
+        _ = calculator.sample([process(10, Self.chromeMain, cpu: 1_000_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 9_000_000_000, mib: 1, start: 100),
+                               process(30, linkload, cpu: 0, mib: 1)], uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 30)
+        // PID 11 exited, and a new helper reused the PID with less CPU time.
+        let apps = calculator.sample([process(10, Self.chromeMain, cpu: 1_800_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 200_000_000, mib: 1, start: 200),
+                                      process(30, linkload, cpu: 500_000_000, mib: 1)], uptimeNanoseconds: 2_000_000_000, logicalCPUCount: 4, excludingPID: 30)
+        XCTAssertNil(apps.first { $0.name == "LinkLoad" })
+        XCTAssertEqual(try XCTUnwrap(apps.first { $0.path == Self.chrome }?.cpuPercent), 10, accuracy: 0.001)   // only PID 10's 0.8 s counts
+    }
+
+    func testRanksTheTopThreeByTheChosenMetric() {
+        let apps = [usage("A", cpu: 5, mib: 900), usage("B", cpu: 40, mib: 100), usage("C", cpu: nil, mib: 2_000), usage("D", cpu: 12, mib: 50)]
+        XCTAssertEqual(TopAppsCalculator.top(apps, by: .cpu).map(\.name), ["B", "D", "A"])
+        XCTAssertEqual(TopAppsCalculator.top(apps, by: .memory).map(\.name), ["C", "A", "B"])
+    }
+
+    func testValueText() {
+        XCTAssertEqual(usage("A", cpu: nil, mib: 0).cpuText, "--")
+        XCTAssertEqual(usage("A", cpu: 0.44, mib: 0).cpuText, "0.4%")
+        XCTAssertEqual(AppUsage.formatMemory(bytes: 0), "0 MB")
+        XCTAssertEqual(AppUsage.formatMemory(bytes: 367_001_600), "350 MB")
+        XCTAssertEqual(AppUsage.formatMemory(bytes: 1_073_322_394), "1.0 GB")   // 1023.6 MB rounds up to the next unit
+        XCTAssertEqual(AppUsage.formatMemory(bytes: 1_610_612_736), "1.5 GB")
+    }
+
+    private func process(_ pid: Int32, _ path: String, cpu: UInt64, mib: UInt64, start: UInt64 = 1) -> ProcessSample {
+        ProcessSample(pid: pid, startTime: start, executablePath: path, cpuTimeNanoseconds: cpu, residentBytes: mib * 1_048_576)
+    }
+
+    private func usage(_ name: String, cpu: Double?, mib: UInt64) -> AppUsage {
+        AppUsage(path: "/Applications/\(name).app", name: name, isApp: true, cpuPercent: cpu, residentBytes: mib * 1_048_576)
+    }
+}
+
 final class SystemLoadReducerTests: XCTestCase {
     func testLoadEventUpdatesReadingsAtomicallyAndRecordsHistory() {
         let snapshot = SystemLoadSnapshot(

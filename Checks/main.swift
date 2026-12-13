@@ -172,6 +172,23 @@ check(
 check(NetworkThroughput.rateText(bytesPerSecond: 12_400_000) == "12.4 MB/s", "Speed text uses decimal units")
 check(MemoryPressure(level: 2).footnote == "Memory pressure: high", "Pressure level 2 reads as high")
 check(TelemetryState(load: SystemLoadSnapshot(thermalState: .serious)).isSlowingDown, "Serious thermal state means slowing down")
+check(
+    AppAttribution.appBundlePath(
+        forExecutable: "/Applications/Google Chrome.app/Contents/Frameworks/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper"
+    ) == "/Applications/Google Chrome.app",
+    "Helpers count toward the outermost app"
+)
+var checkTopApps = TopAppsCalculator()
+let checkAppPath = "/Applications/A.app/Contents/MacOS/A"
+_ = checkTopApps.sample(
+    [ProcessSample(pid: 10, startTime: 1, executablePath: checkAppPath, cpuTimeNanoseconds: 0, residentBytes: 0)],
+    uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 99
+)
+let checkShares = checkTopApps.sample(
+    [ProcessSample(pid: 10, startTime: 1, executablePath: checkAppPath, cpuTimeNanoseconds: 1_600_000_000, residentBytes: 0)],
+    uptimeNanoseconds: 2_000_000_000, logicalCPUCount: 4, excludingPID: 99
+)
+check(abs((checkShares.first?.cpuPercent ?? 0) - 20) < 0.001, "Top apps CPU is a share of the whole Mac")
 
 let load = SystemLoadSnapshot(
     cpu: .available(41),
@@ -365,7 +382,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (43 checks)")
+    print("LinkLoad core checks passed (45 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")
