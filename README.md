@@ -70,9 +70,8 @@ LinkLoad sends no telemetry and makes no HTTP reachability probe.
 
 Window Snapping is off by default. Turn it on in the LinkLoad panel, choose
 **Grant Access**, and allow LinkLoad under **System Settings > Privacy &
-Security > Accessibility**. Reopen the panel after granting access. LinkLoad
-does not request this permission at launch or reserve shortcuts before access
-is granted.
+Security > Accessibility**. LinkLoad does not request this permission at
+launch or reserve shortcuts before access is granted.
 
 The shortcut is fixed to `Control + Command + Arrow`.
 

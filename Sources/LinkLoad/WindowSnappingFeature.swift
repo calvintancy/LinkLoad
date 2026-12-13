@@ -130,6 +130,7 @@ final class WindowSnappingFeature: NSObject, ObservableObject {
     @Published private(set) var state: State
 
     private static let enabledPreferenceKey = "app.linkload.window-snapping.enabled"
+    private static let accessibilityChangedNotification = Notification.Name("com.apple.accessibility.api")
 
     private let defaults: UserDefaults
     private let registry: CarbonHotKeyRegistry
@@ -171,6 +172,17 @@ final class WindowSnappingFeature: NSObject, ObservableObject {
                 name: NSApplication.didChangeScreenParametersNotification,
                 object: nil
             )
+            // AXIsProcessTrusted() keeps answering from a cache until this process
+            // receives the notification below. AppKit holds distributed notifications
+            // from inactive apps, and a menu bar app is never active, so without
+            // .deliverImmediately a permission change would go unnoticed until relaunch.
+            DistributedNotificationCenter.default().addObserver(
+                self,
+                selector: #selector(accessibilityPermissionChanged),
+                name: Self.accessibilityChangedNotification,
+                object: nil,
+                suspensionBehavior: .deliverImmediately
+            )
         }
         reconcile()
     }
@@ -199,6 +211,11 @@ final class WindowSnappingFeature: NSObject, ObservableObject {
                 name: NSApplication.didChangeScreenParametersNotification,
                 object: nil
             )
+            DistributedNotificationCenter.default().removeObserver(
+                self,
+                name: Self.accessibilityChangedNotification,
+                object: nil
+            )
             started = false
         }
         clearSession()
@@ -212,6 +229,16 @@ final class WindowSnappingFeature: NSObject, ObservableObject {
     @objc
     private func screenParametersChanged(_ notification: Notification) {
         clearSession()
+    }
+
+    @objc
+    private func accessibilityPermissionChanged(_ notification: Notification) {
+        // Give macOS a moment to refresh its cached answer before re-checking.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard let self, self.started else { return }
+            self.reconcile()
+        }
     }
 
     private func reconcile() {

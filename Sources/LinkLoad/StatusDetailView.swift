@@ -185,7 +185,7 @@ struct StatusDetailView: View {
 
             if windowSnapping.state.isEnabled,
                windowSnapping.state.permission == .required {
-                Text("Grant access in Privacy & Security > Accessibility, then reopen this panel.")
+                Text("Grant access in Privacy & Security > Accessibility.")
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
