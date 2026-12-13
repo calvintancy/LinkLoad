@@ -58,6 +58,7 @@ final class SystemLoadMonitor: @unchecked Sendable {
             gpu: gpu,
             memory: memory,
             memoryPressure: Self.readMemoryPressure(),
+            thermalState: ProcessInfo.processInfo.thermalState,
             interfaceCounters: Self.readInterfaceCounters()
         )))
     }

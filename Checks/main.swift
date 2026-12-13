@@ -171,6 +171,7 @@ check(
 )
 check(NetworkThroughput.rateText(bytesPerSecond: 12_400_000) == "12.4 MB/s", "Speed text uses decimal units")
 check(MemoryPressure(level: 2).footnote == "Memory pressure: high", "Pressure level 2 reads as high")
+check(TelemetryState(load: SystemLoadSnapshot(thermalState: .serious)).isSlowingDown, "Serious thermal state means slowing down")
 
 let load = SystemLoadSnapshot(
     cpu: .available(41),
@@ -364,7 +365,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (42 checks)")
+    print("LinkLoad core checks passed (43 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

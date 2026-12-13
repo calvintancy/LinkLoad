@@ -345,6 +345,24 @@ final class LoadHistoryTests: XCTestCase {
     }
 }
 
+final class ThermalNoticeTests: XCTestCase {
+    func testOnlySeriousAndCriticalStatesMeanSlowingDown() {
+        XCTAssertFalse(TelemetryState(load: SystemLoadSnapshot(thermalState: .nominal)).isSlowingDown)
+        XCTAssertFalse(TelemetryState(load: SystemLoadSnapshot(thermalState: .fair)).isSlowingDown)
+        XCTAssertTrue(TelemetryState(load: SystemLoadSnapshot(thermalState: .serious)).isSlowingDown)
+        XCTAssertTrue(TelemetryState(load: SystemLoadSnapshot(thermalState: .critical)).isSlowingDown)
+    }
+
+    func testMenuBarAccessibilityValueMentionsSlowingDown() {
+        let state = TelemetryState(
+            load: SystemLoadSnapshot(cpu: .available(72), gpu: .init(reading: .available(84), matchedDevices: 1, reportingDevices: 1),
+                                     thermalState: .critical),
+            network: NetworkSnapshot(ethernet: [NetworkAdapter(displayName: "USB Ethernet", bsdName: "en5", physicalLink: .connected, addresses: [])]))
+        XCTAssertEqual(StatusPresentation(state: state).accessibilityValue,
+            "Ethernet connected; CPU 72 percent; GPU 84 percent; showing gpu 84 percent; Mac is hot and slowing down to cool off")
+    }
+}
+
 final class SystemLoadReducerTests: XCTestCase {
     func testLoadEventUpdatesReadingsAtomicallyAndRecordsHistory() {
         let snapshot = SystemLoadSnapshot(

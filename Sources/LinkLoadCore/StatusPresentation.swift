@@ -1,5 +1,6 @@
 public struct StatusPresentation: Equatable, Sendable {
     public static let accessibilityLabel = "LinkLoad status"
+    public static let slowingDownNotice = "Your Mac is hot and is slowing down to cool off."
     public static let accessibilityHelp = "Shows the network connection and the higher of CPU and GPU load. Click for details."
 
     public let title: String
@@ -14,12 +15,16 @@ public struct StatusPresentation: Equatable, Sendable {
         title = dominant.title
         networkSymbolName = Self.networkSymbolName(state.network)
         connectionDescription = Self.connectionDescription(state.network)
-        accessibilityValue = [
+        var items = [
             connectionDescription,
             state.cpu.accessibilityDescription(resource: "CPU"),
             state.gpu.reading.accessibilityDescription(resource: "GPU"),
             "showing \(dominant.reading.accessibilityDescription(resource: dominant.resource.fullName).lowercased())",
-        ].joined(separator: "; ")
+        ]
+        if state.isSlowingDown {
+            items.append("Mac is hot and slowing down to cool off")
+        }
+        accessibilityValue = items.joined(separator: "; ")
     }
 
     public static func dominant(cpu: LoadReading, gpu: LoadReading) -> DominantLoad {

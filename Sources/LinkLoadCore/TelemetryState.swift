@@ -1,9 +1,12 @@
+import Foundation
+
 public struct SystemLoadSnapshot: Equatable, Sendable {
     public let cpu: LoadReading
     public let cpuCores: [LoadReading]
     public let gpu: GPULoadSnapshot
     public let memory: LoadReading
     public let memoryPressure: MemoryPressure
+    public let thermalState: ProcessInfo.ThermalState
     public let interfaceCounters: InterfaceCounterSample?
 
     public init(
@@ -12,6 +15,7 @@ public struct SystemLoadSnapshot: Equatable, Sendable {
         gpu: GPULoadSnapshot = .init(reading: .warmingUp),
         memory: LoadReading = .warmingUp,
         memoryPressure: MemoryPressure = .unknown,
+        thermalState: ProcessInfo.ThermalState = .nominal,
         interfaceCounters: InterfaceCounterSample? = nil
     ) {
         self.cpu = cpu
@@ -19,6 +23,7 @@ public struct SystemLoadSnapshot: Equatable, Sendable {
         self.gpu = gpu
         self.memory = memory
         self.memoryPressure = memoryPressure
+        self.thermalState = thermalState
         self.interfaceCounters = interfaceCounters
     }
 }
@@ -35,6 +40,8 @@ public struct TelemetryState: Equatable, Sendable {
     public var gpu: GPULoadSnapshot { load.gpu }
     public var memory: LoadReading { load.memory }
     public var memoryPressure: MemoryPressure { load.memoryPressure }
+    /// macOS is slowing the Mac down to cool it.
+    public var isSlowingDown: Bool { load.thermalState == .serious || load.thermalState == .critical }
 
     public init(
         cpu: LoadReading = .warmingUp,

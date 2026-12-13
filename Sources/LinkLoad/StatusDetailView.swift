@@ -15,6 +15,9 @@ struct StatusDetailView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                if store.state.isSlowingDown {
+                    slowingDownNotice
+                }
                 loadSection
                 Divider()
                 NetworkSection(
@@ -54,6 +57,13 @@ struct StatusDetailView: View {
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
         }
+    }
+
+    private var slowingDownNotice: some View {
+        Label(StatusPresentation.slowingDownNotice, systemImage: "thermometer")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var loadSection: some View {
