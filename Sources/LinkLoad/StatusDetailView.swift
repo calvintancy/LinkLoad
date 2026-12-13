@@ -272,11 +272,21 @@ private struct LoadRow: View {
         if !cores.isEmpty {
             coreSquares
         } else if let percentage = reading.percentage {
-            ProgressView(value: Double(percentage), total: 100)
-                .progressViewStyle(.linear)
-                .tint(progressTint)
-                .accessibilityLabel(name)
-                .accessibilityValue(reading.accessibilityDescription(resource: name))
+            // Drawn, not a ProgressView: the panel is never the key window, so macOS draws a
+            // ProgressView grey and ignores its tint.
+            GeometryReader { proxy in
+                Capsule()
+                    .fill(Color.secondary.opacity(0.12))
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(progressTint)
+                            .frame(width: proxy.size.width * CGFloat(percentage) / 100)
+                    }
+            }
+            .frame(height: 6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(name)
+            .accessibilityValue(reading.accessibilityDescription(resource: name))
         } else {
             Capsule()
                 .fill(Color.secondary.opacity(0.08))
