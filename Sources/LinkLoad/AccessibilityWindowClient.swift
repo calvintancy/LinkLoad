@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Foundation
 import LinkLoadCore
@@ -80,21 +81,13 @@ final class AccessibilityWindowClient {
             return .failed(.init(summary: "Accessibility permission is required"))
         }
 
-        let systemWide = AXUIElementCreateSystemWide()
-        let applicationResult = copyElement(
-            attribute: kAXFocusedApplicationAttribute as CFString,
-            from: systemWide,
-            absenceIsNormal: true
-        )
-        let application: AXUIElement
-        switch applicationResult {
-        case let .success(element):
-            application = element
-        case .absence:
+        // Start from the frontmost app, as Rectangle does. With Chrome in front,
+        // the system-wide focused-application query returns kAXErrorNoValue
+        // along with Chrome's element, which read as nothing being focused.
+        guard let frontmost = NSWorkspace.shared.frontmostApplication else {
             return .noWindow
-        case let .failure(problem):
-            return .failed(problem)
         }
+        let application = AXUIElementCreateApplication(frontmost.processIdentifier)
 
         let windowResult = copyElement(
             attribute: kAXFocusedWindowAttribute as CFString,
