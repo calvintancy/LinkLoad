@@ -153,6 +153,7 @@ final class AccessibilityWindowClient {
 
     func setFrame(
         _ target: SnapRect<AXGlobalSpace>,
+        placement: SnapPlacement?,
         expectedSource: SnapRect<AXGlobalSpace>,
         of stillFocusedWindow: FocusedWindow
     ) -> WriteResult {
@@ -216,10 +217,31 @@ final class AccessibilityWindowClient {
             )
         }
 
-        switch frame(of: resolved.element) {
+        // Some apps keep a size of their own, such as the fixed width of System
+        // Settings or a minimum size. Keep that size and move the window against
+        // the target's screen edges; undo the move only if the app also refuses
+        // that position. A restore has no placement and must land exactly.
+        var expected = target
+        var readBack = frame(of: resolved.element)
+        if let placement,
+           case let .success(actual) = readBack,
+           abs(actual.width - target.width) > Self.postWriteAdjustmentTolerance
+           || abs(actual.height - target.height) > Self.postWriteAdjustmentTolerance {
+            expected = placement.frame(keepingSizeOf: actual, in: target)
+            if let primary = setPosition(expected, on: resolved.element) {
+                return failedAfterMutation(
+                    primary: primary,
+                    original: expectedSource,
+                    element: resolved.element
+                )
+            }
+            readBack = frame(of: resolved.element)
+        }
+
+        switch readBack {
         case let .success(actual) where WindowSnapEngine.framesMatch(
             actual,
-            target,
+            expected,
             tolerance: Self.postWriteAdjustmentTolerance
         ):
             return .verified(actual)

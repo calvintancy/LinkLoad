@@ -234,6 +234,29 @@ public enum SnapPlacement: Equatable, Sendable {
             nil
         }
     }
+
+    /// Where a window goes when its app keeps a size of its own, such as a fixed
+    /// width or a minimum size. It sits against the screen edges this placement's
+    /// target touches and is centered on an axis where the target touches both.
+    public func frame(
+        keepingSizeOf window: SnapRect<AXGlobalSpace>,
+        in target: SnapRect<AXGlobalSpace>
+    ) -> SnapRect<AXGlobalSpace> {
+        let x: Double
+        let y: Double
+        switch self {
+        case let .half(side):
+            x = side == .left ? target.minX : target.maxX - window.width
+            y = target.midY - window.height / 2
+        case let .quarter(side, band):
+            x = side == .left ? target.minX : target.maxX - window.width
+            y = band == .top ? target.minY : target.maxY - window.height
+        case .maximized:
+            x = target.midX - window.width / 2
+            y = target.midY - window.height / 2
+        }
+        return SnapRect(x: x, y: y, width: window.width, height: window.height)!
+    }
 }
 
 public struct SnapSession: Equatable, Sendable {
@@ -267,6 +290,16 @@ public enum SnapCommit: Equatable, Sendable {
         screenLayoutID: ScreenLayoutID
     )
     case clear
+
+    /// The placement being snapped to, or nil when restoring a saved frame.
+    public var placement: SnapPlacement? {
+        switch self {
+        case let .track(_, placement, _):
+            placement
+        case .clear:
+            nil
+        }
+    }
 
     public func session(
         afterVerifiedFrame verifiedFrame: SnapRect<AXGlobalSpace>

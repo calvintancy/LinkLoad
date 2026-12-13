@@ -325,8 +325,21 @@ check(
     "Visible-frame changes alter exact screen layout identity"
 )
 
+let fixedWidthWindow = SnapRect<AXGlobalSpace>(x: 572, y: 166, width: 723, height: 1_050)!
+check(
+    SnapPlacement.half(.right).frame(
+        keepingSizeOf: fixedWidthWindow,
+        in: snapLayout.target(for: .half(.right), relativeToAXWindow: fixedWidthWindow)
+    ) == SnapRect<AXGlobalSpace>(x: 1_148, y: 30, width: 723, height: 1_050)!
+        && SnapPlacement.maximized.frame(
+            keepingSizeOf: fixedWidthWindow,
+            in: snapLayout.target(for: .maximized, relativeToAXWindow: fixedWidthWindow)
+        ) == SnapRect<AXGlobalSpace>(x: 574, y: 30, width: 723, height: 1_050)!,
+    "A window that keeps its own size sits against the target's screen edges"
+)
+
 if failures.isEmpty {
-    print("LinkLoad core checks passed (35 checks)")
+    print("LinkLoad core checks passed (36 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

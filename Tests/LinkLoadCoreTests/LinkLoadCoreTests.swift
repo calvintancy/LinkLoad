@@ -547,6 +547,27 @@ final class WindowSnapEngineTests: XCTestCase {
         XCTAssertEqual(right.target, layout.target(for: .half(.right), relativeToAXWindow: left.target))
     }
 
+    func testWindowThatKeepsItsOwnSizeSitsAgainstTheTargetsScreenEdges() throws {
+        let layout = try makeLayout()
+        let window: SnapRect<AXGlobalSpace> = rect(572, 166, 723, 689)
+        func placed(_ placement: SnapPlacement) -> SnapRect<AXGlobalSpace> {
+            placement.frame(
+                keepingSizeOf: window,
+                in: layout.target(for: placement, relativeToAXWindow: window)
+            )
+        }
+
+        XCTAssertEqual(placed(.half(.left)), rect(0, 210.5, 723, 689))
+        XCTAssertEqual(placed(.half(.right)), rect(1148, 210.5, 723, 689))
+        XCTAssertEqual(placed(.quarter(.left, .top)), rect(0, 30, 723, 689))
+        XCTAssertEqual(placed(.quarter(.right, .bottom)), rect(1148, 391, 723, 689))
+        XCTAssertEqual(placed(.maximized), rect(574, 210.5, 723, 689))
+
+        let left = try frameChange(.left, current: window, session: nil, layout: layout)
+        XCTAssertEqual(left.commit.placement, .half(.left))
+        XCTAssertNil(SnapCommit.clear.placement)
+    }
+
     func testUpMaximizesAndDownRestores() throws {
         let layout = try makeLayout()
         let original: SnapRect<AXGlobalSpace> = rect(300, 140, 900, 600)

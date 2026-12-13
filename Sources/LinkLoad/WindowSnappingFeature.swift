@@ -342,6 +342,7 @@ final class WindowSnappingFeature: NSObject, ObservableObject {
         case let .setFrame(change):
             switch accessibility.setFrame(
                 change.target,
+                placement: change.commit.placement,
                 expectedSource: change.expectedSource,
                 of: focusedWindow
             ) {

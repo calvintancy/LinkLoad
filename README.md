@@ -87,7 +87,9 @@ The shortcut is fixed to `Control + Option + Command + Arrow`.
 Down does nothing when there is no active chain to restore. A manual move or
 resize, a focus change, or a display-layout change ends the restore chain.
 LinkLoad uses each display's visible area, so snapped windows avoid the menu bar
-and Dock.
+and Dock. If an app keeps its own window size, such as the fixed width of System
+Settings, LinkLoad keeps that size. The window sits against the display edges
+the snap area touches and is centered between opposite edges it can't fill.
 
 LinkLoad registers all four arrow shortcuts exclusively as one set. If another
 app owns any one of them, LinkLoad releases the other three and shows
