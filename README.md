@@ -98,7 +98,6 @@ Turning Window Snapping off releases the complete set immediately. The enabled
 choice remains saved when Accessibility permission is missing or another app
 owns a shortcut.
 
-The shortcut avoids Option because Terminal profiles can map Option to Meta.
 Accessibility approval is tied to the built app's identity. After an ad-hoc
 rebuild, macOS may require you to remove and re-add `/Applications/LinkLoad.app`
 under Accessibility.
