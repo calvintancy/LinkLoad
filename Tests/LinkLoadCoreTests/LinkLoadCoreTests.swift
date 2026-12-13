@@ -327,8 +327,26 @@ final class MemoryPressureTests: XCTestCase {
     }
 }
 
+final class LoadHistoryTests: XCTestCase {
+    func testKeepsTheLatest150SamplesOldestFirst() {
+        var history = LoadHistory()
+        for value in 0 ..< 151 { history.append(SystemLoadSnapshot(cpu: .available(value % 100))) }
+        XCTAssertEqual(history.cpu.count, 150)
+        XCTAssertEqual(history.cpu.first, 1)
+        XCTAssertEqual(history.cpu.last, 50)
+    }
+
+    func testReadingsWithoutAValueAreGaps() {
+        var history = LoadHistory()
+        history.append(SystemLoadSnapshot(cpu: .warmingUp, gpu: .init(reading: .unavailable), memory: .available(65)))
+        XCTAssertEqual(history.cpu, [nil])
+        XCTAssertEqual(history.gpu, [nil])
+        XCTAssertEqual(history.memory, [65])
+    }
+}
+
 final class SystemLoadReducerTests: XCTestCase {
-    func testLoadEventUpdatesCPUAndGPURAMAtomicallyAndIsIdempotent() {
+    func testLoadEventUpdatesReadingsAtomicallyAndRecordsHistory() {
         let snapshot = SystemLoadSnapshot(
             cpu: .available(41),
             gpu: .init(reading: .available(63), matchedDevices: 2, reportingDevices: 1),
@@ -348,7 +366,8 @@ final class SystemLoadReducerTests: XCTestCase {
             GPULoadSnapshot(reading: .available(63), matchedDevices: 2, reportingDevices: 1)
         )
         XCTAssertEqual(state.memory, .available(65))
-        XCTAssertFalse(TelemetryReducer.reduce(&state, event: .load(snapshot)))
+        XCTAssertTrue(TelemetryReducer.reduce(&state, event: .load(snapshot)))
+        XCTAssertEqual(state.history.cpu, [41, 41])
     }
 }
 

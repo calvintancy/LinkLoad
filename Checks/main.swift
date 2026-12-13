@@ -185,7 +185,13 @@ var telemetry = TelemetryState(
 check(TelemetryReducer.reduce(&telemetry, event: .load(load)), "Atomic load event changes state")
 check(telemetry.load == load, "Atomic load event updates CPU, GPU, and RAM together")
 check(telemetry.memory == memory, "RAM state projection")
-check(!TelemetryReducer.reduce(&telemetry, event: .load(load)), "Atomic load event is idempotent")
+check(
+    TelemetryReducer.reduce(&telemetry, event: .load(load)) && telemetry.history.cpu.count == 2,
+    "A repeated load event is still recorded in history"
+)
+var checkHistory = LoadHistory()
+for _ in 0 ..< 151 { checkHistory.append(load) }
+check(checkHistory.cpu.count == 150, "History keeps 150 samples")
 check(
     StatusPresentation(state: TelemetryState(
         cpu: .available(10),
@@ -358,7 +364,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (41 checks)")
+    print("LinkLoad core checks passed (42 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

@@ -63,7 +63,8 @@ struct StatusDetailView: View {
                 reading: store.state.cpu,
                 isLeader: presentation.dominantLoad.resource == .cpu,
                 tint: .orange,
-                cores: store.state.cpuCores
+                cores: store.state.cpuCores,
+                history: store.state.history.cpu
             )
             LoadRow(
                 name: "GPU",
@@ -72,7 +73,8 @@ struct StatusDetailView: View {
                 tint: .blue,
                 footnote: store.state.gpu.reading == .unavailable
                     ? store.state.gpu.coverageDescription
-                    : nil
+                    : nil,
+                history: store.state.history.gpu
             )
             LoadRow(
                 name: "RAM",
@@ -80,7 +82,8 @@ struct StatusDetailView: View {
                 isLeader: false,
                 tint: store.state.memoryPressure.tint,
                 footnote: store.state.memoryPressure.footnote,
-                displaysTintWhenNotLeader: true
+                displaysTintWhenNotLeader: true,
+                history: store.state.history.memory
             )
         }
     }
@@ -219,6 +222,7 @@ private struct LoadRow: View {
     var footnote: String?
     var displaysTintWhenNotLeader = false
     var cores: [LoadReading] = []
+    var history: [Int?] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -239,6 +243,8 @@ private struct LoadRow: View {
             }
 
             progress
+
+            historyStrip
 
             if let footnote {
                 Text(footnote)
@@ -272,6 +278,18 @@ private struct LoadRow: View {
                 .accessibilityLabel(name)
                 .accessibilityValue(reading.accessibilityDescription(resource: name))
         }
+    }
+
+    /// The last five minutes, faint, in the row's own colour.
+    private var historyStrip: some View {
+        ZStack {
+            HistoryLine(values: history, capacity: LoadHistory.capacity)
+                .fill(tint.opacity(0.18))
+            HistoryLine(values: history, capacity: LoadHistory.capacity, filled: false)
+                .stroke(tint.opacity(0.5), lineWidth: 1)
+        }
+        .frame(height: 14)
+        .accessibilityHidden(true)
     }
 
     private var progressTint: Color {

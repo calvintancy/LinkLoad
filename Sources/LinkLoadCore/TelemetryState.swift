@@ -28,6 +28,7 @@ public struct TelemetryState: Equatable, Sendable {
     public var network: NetworkSnapshot
     /// Speed of the active connection, measured between the last two load samples.
     public internal(set) var throughput: NetworkThroughput = .warmingUp
+    public internal(set) var history = LoadHistory()
 
     public var cpu: LoadReading { load.cpu }
     public var cpuCores: [LoadReading] { load.cpuCores }
@@ -72,6 +73,7 @@ public enum TelemetryReducer {
                 interface: state.network.activeConnection?.bsdName
             )
             state.load = snapshot
+            state.history.append(snapshot)
         case let .networkAdapters(ethernet, wifi, primaryInterface):
             state.network.ethernet = ethernet
             state.network.wifi = wifi
