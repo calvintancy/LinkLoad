@@ -1,17 +1,19 @@
 # LinkLoad
 
-LinkLoad is a small, native macOS menu bar app for wired Ethernet status,
-aggregate CPU load, best-effort GPU load, and physical RAM use.
+LinkLoad is a small, native macOS menu bar app for network status (Ethernet
+and Wi-Fi) with live speed, aggregate CPU load, best-effort GPU load, physical
+RAM use and memory pressure, and the apps using the most CPU or memory.
 
 <p align="center">
-  <img src="docs/images/linkload-system-load.png" alt="LinkLoad panel showing CPU, GPU, RAM, and Ethernet status" width="420">
+  <img src="docs/images/linkload-system-load.png" alt="LinkLoad panel showing CPU, GPU, and RAM with five-minute history, the top apps, and network status with live speed" width="420">
   <img src="docs/images/linkload-controls.png" alt="LinkLoad panel showing Window Snapping and Launch at Login controls" width="420">
 </p>
 
-The menu bar keeps the Ethernet state visible and displays whichever is higher
-between aggregate CPU load and best-effort GPU load. It uses a compact label
-such as `C 72%` or `G 84%`. CPU wins an equal tie. Click the menu bar item to
-see CPU, GPU, RAM, and Ethernet details separately.
+The menu bar icon shows the active connection, Ethernet or Wi-Fi, and the
+label displays whichever is higher between aggregate CPU load and best-effort
+GPU load. It uses a compact label such as `C 72%` or `G 84%`. CPU wins an equal
+tie. Click the menu bar item to see CPU, GPU, RAM, top apps, and network
+details.
 
 ## Download and install
 
