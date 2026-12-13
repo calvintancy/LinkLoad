@@ -73,16 +73,16 @@ Window Snapping is off by default. Turn it on in the LinkLoad panel, choose
 Security > Accessibility**. LinkLoad does not request this permission at
 launch or reserve shortcuts before access is granted.
 
-The shortcut is fixed to `Control + Command + Arrow`.
+The shortcut is fixed to `Control + Option + Command + Arrow`.
 
 | Shortcut | Result |
 | --- | --- |
-| `Control + Command + Left` | Move the focused window to the left half of its current display. |
-| `Control + Command + Right` | Move the focused window to the right half of its current display. |
-| `Control + Command + Left` or `Control + Command + Right`, then `Control + Command + Up` | Move it to the matching top-left or top-right quarter. |
-| `Control + Command + Down` after a left or right half, or after a top quarter | Move it to the matching bottom-left or bottom-right quarter. |
-| `Control + Command + Up` with no active chain | Maximize the window to the display's usable area. |
-| `Control + Command + Down` after a bottom quarter or maximize | Restore the frame saved at the start of the chain. |
+| `Control + Option + Command + Left` | Move the focused window to the left half of its current display. |
+| `Control + Option + Command + Right` | Move the focused window to the right half of its current display. |
+| `Control + Option + Command + Left` or `Control + Option + Command + Right`, then `Control + Option + Command + Up` | Move it to the matching top-left or top-right quarter. |
+| `Control + Option + Command + Down` after a left or right half, or after a top quarter | Move it to the matching bottom-left or bottom-right quarter. |
+| `Control + Option + Command + Up` with no active chain | Maximize the window to the display's usable area. |
+| `Control + Option + Command + Down` after a bottom quarter or maximize | Restore the frame saved at the start of the chain. |
 
 Down does nothing when there is no active chain to restore. A manual move or
 resize, a focus change, or a display-layout change ends the restore chain.

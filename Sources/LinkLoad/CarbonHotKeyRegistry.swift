@@ -6,6 +6,7 @@ private let linkLoadHotKeySignature: OSType = 0x4C4C_534E
 enum WindowSnapShortcut {
     enum Modifier: String, CaseIterable, Sendable {
         case control = "Control"
+        case option = "Option"
         case command = "Command"
     }
 
@@ -19,6 +20,7 @@ private extension WindowSnapShortcut.Modifier {
     var carbonFlag: UInt32 {
         switch self {
         case .control: UInt32(controlKey)
+        case .option: UInt32(optionKey)
         case .command: UInt32(cmdKey)
         }
     }
