@@ -57,8 +57,18 @@ final class SystemLoadMonitor: @unchecked Sendable {
             cpuCores: cpuCores,
             gpu: gpu,
             memory: memory,
+            memoryPressure: Self.readMemoryPressure(),
             interfaceCounters: Self.readInterfaceCounters()
         )))
+    }
+
+    private static func readMemoryPressure() -> MemoryPressure {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 else {
+            return .unknown
+        }
+        return MemoryPressure(level: level)
     }
 
     /// Byte counters of every network interface, from the link-level entries of `getifaddrs`.

@@ -170,6 +170,7 @@ check(
     "Speed survives a 32-bit counter wrap"
 )
 check(NetworkThroughput.rateText(bytesPerSecond: 12_400_000) == "12.4 MB/s", "Speed text uses decimal units")
+check(MemoryPressure(level: 2).footnote == "Memory pressure: high", "Pressure level 2 reads as high")
 
 let load = SystemLoadSnapshot(
     cpu: .available(41),
@@ -357,7 +358,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (40 checks)")
+    print("LinkLoad core checks passed (41 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

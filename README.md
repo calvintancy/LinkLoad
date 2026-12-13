@@ -57,8 +57,9 @@ new release ZIP and replace the existing app in `/Applications`.
   missing reading with a false 0%.
 - RAM follows the physical-memory occupancy used by Apple's `top` command. It
   counts wired, active, inactive, and compressor pages against installed
-  physical memory. It is not memory pressure or swap use, and RAM never changes
-  the CPU or GPU label in the menu bar.
+  physical memory. The bar's colour shows macOS memory pressure: green for
+  normal, yellow for high, red for critical. RAM never changes the CPU or GPU
+  label in the menu bar.
 - Network shows the connection macOS is using now (Ethernet or Wi-Fi), each
   adapter's link state and local IP addresses, and the route state reported by
   macOS. **Reachable** means macOS has a route over the active connection. It

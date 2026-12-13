@@ -310,6 +310,23 @@ final class NetworkThroughputTests: XCTestCase {
     }
 }
 
+final class MemoryPressureTests: XCTestCase {
+    func testKernelLevelsMapToPressure() {
+        XCTAssertEqual(MemoryPressure(level: 1), .normal)
+        XCTAssertEqual(MemoryPressure(level: 2), .warning)
+        XCTAssertEqual(MemoryPressure(level: 4), .critical)
+        XCTAssertEqual(MemoryPressure(level: 0), .unknown)
+        XCTAssertEqual(MemoryPressure(level: 3), .unknown)
+    }
+
+    func testFootnoteWording() {
+        XCTAssertEqual(MemoryPressure.normal.footnote, "Memory pressure: normal")
+        XCTAssertEqual(MemoryPressure.warning.footnote, "Memory pressure: high")
+        XCTAssertEqual(MemoryPressure.critical.footnote, "Memory pressure: critical")
+        XCTAssertNil(MemoryPressure.unknown.footnote)
+    }
+}
+
 final class SystemLoadReducerTests: XCTestCase {
     func testLoadEventUpdatesCPUAndGPURAMAtomicallyAndIsIdempotent() {
         let snapshot = SystemLoadSnapshot(

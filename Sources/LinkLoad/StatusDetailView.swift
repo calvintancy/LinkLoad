@@ -78,7 +78,8 @@ struct StatusDetailView: View {
                 name: "RAM",
                 reading: store.state.memory,
                 isLeader: false,
-                tint: .purple,
+                tint: store.state.memoryPressure.tint,
+                footnote: store.state.memoryPressure.footnote,
                 displaysTintWhenNotLeader: true
             )
         }
@@ -298,5 +299,17 @@ private struct LoadRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) cores")
         .accessibilityValue(cores.map(\.shortValue).joined(separator: ", "))
+    }
+}
+
+private extension MemoryPressure {
+    var tint: Color {
+        switch self {
+        case .normal: .green
+        // A darker yellow than the system one, so the bar stays readable on a light background.
+        case .warning: Color(red: 0.85, green: 0.65, blue: 0.0)
+        case .critical: .red
+        case .unknown: .purple
+        }
     }
 }

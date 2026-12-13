@@ -3,6 +3,7 @@ public struct SystemLoadSnapshot: Equatable, Sendable {
     public let cpuCores: [LoadReading]
     public let gpu: GPULoadSnapshot
     public let memory: LoadReading
+    public let memoryPressure: MemoryPressure
     public let interfaceCounters: InterfaceCounterSample?
 
     public init(
@@ -10,12 +11,14 @@ public struct SystemLoadSnapshot: Equatable, Sendable {
         cpuCores: [LoadReading] = [],
         gpu: GPULoadSnapshot = .init(reading: .warmingUp),
         memory: LoadReading = .warmingUp,
+        memoryPressure: MemoryPressure = .unknown,
         interfaceCounters: InterfaceCounterSample? = nil
     ) {
         self.cpu = cpu
         self.cpuCores = cpuCores
         self.gpu = gpu
         self.memory = memory
+        self.memoryPressure = memoryPressure
         self.interfaceCounters = interfaceCounters
     }
 }
@@ -30,6 +33,7 @@ public struct TelemetryState: Equatable, Sendable {
     public var cpuCores: [LoadReading] { load.cpuCores }
     public var gpu: GPULoadSnapshot { load.gpu }
     public var memory: LoadReading { load.memory }
+    public var memoryPressure: MemoryPressure { load.memoryPressure }
 
     public init(
         cpu: LoadReading = .warmingUp,

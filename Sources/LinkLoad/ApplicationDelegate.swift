@@ -59,6 +59,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         print("cpu=\(state.cpu.shortValue)")
         print("gpu=\(state.gpu.reading.shortValue) [\(state.gpu.coverageDescription)]")
         print("ram=\(state.memory.shortValue)")
+        print("memory_pressure=\(state.memoryPressure)")
         print("connection=\(presentation.connectionDescription)")
         let active = state.network.activeConnection
         print("active_connection=\(active.map { "\($0.kind.displayName) \($0.bsdName)" } ?? "none")")
