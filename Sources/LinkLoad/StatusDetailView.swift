@@ -17,7 +17,7 @@ struct StatusDetailView: View {
                 header
                 loadSection
                 Divider()
-                ethernetSection
+                NetworkSection(network: store.state.network, symbolName: presentation.networkSymbolName)
                 Divider()
                 windowSnappingSection
                 Divider()
@@ -46,7 +46,7 @@ struct StatusDetailView: View {
             }
             Spacer()
             Circle()
-                .fill(store.state.ethernet.aggregateLink == .connected ? Color.green : Color.secondary)
+                .fill(store.state.network.activeConnection?.physicalLink == .connected ? Color.green : Color.secondary)
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
         }
@@ -77,34 +77,6 @@ struct StatusDetailView: View {
                 tint: .purple,
                 displaysTintWhenNotLeader: true
             )
-        }
-    }
-
-    private var ethernetSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("Ethernet", systemImage: presentation.ethernetSymbolName)
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Text(store.state.ethernet.route.displayName)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(routeColor)
-            }
-
-            if let primaryAdapter = store.state.ethernet.primaryAdapter {
-                AdapterRow(adapter: primaryAdapter)
-                let additionalCount = store.state.ethernet.adapters.count - 1
-                if additionalCount > 0 {
-                    Text("\(additionalCount) other Ethernet adapter\(additionalCount == 1 ? "" : "s")")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                        .padding(.leading, 16)
-                }
-            } else {
-                Text("No Ethernet adapter detected")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
         }
     }
 
@@ -232,15 +204,6 @@ struct StatusDetailView: View {
             .font(.system(size: 11, weight: .medium))
         }
     }
-
-    private var routeColor: Color {
-        switch store.state.ethernet.route {
-        case .reachable: .green
-        case .requiresConnection: .orange
-        case .unreachable: .red
-        case .unknown: .secondary
-        }
-    }
 }
 
 private struct LoadRow: View {
@@ -331,37 +294,5 @@ private struct LoadRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) cores")
         .accessibilityValue(cores.map(\.shortValue).joined(separator: ", "))
-    }
-}
-
-private struct AdapterRow: View {
-    let adapter: EthernetAdapter
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: adapter.physicalLink == .connected ? "circle.fill" : "circle")
-                .font(.system(size: 7))
-                .foregroundStyle(adapter.physicalLink == .connected ? Color.green : Color.secondary)
-                .padding(.top, 4)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(adapter.displayName)
-                        .lineLimit(1)
-                    Spacer()
-                    Text(adapter.bsdName)
-                        .foregroundStyle(.tertiary)
-                }
-                .font(.system(size: 11, weight: .medium))
-
-                Text(adapter.addresses.isEmpty ? adapter.physicalLink.displayName : adapter.addresses.joined(separator: "  ·  "))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(adapter.displayName), \(adapter.bsdName), \(adapter.physicalLink.displayName)")
     }
 }

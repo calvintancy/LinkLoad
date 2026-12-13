@@ -10,7 +10,7 @@ final class StatusItemController: NSObject {
     private let launchAtLogin: LaunchAtLoginModel
     private let windowSnapping: WindowSnappingFeature
     private var observation: AnyCancellable?
-    private var renderedLinkState: PhysicalLinkState?
+    private var renderedSymbolName: String?
     private var renderedTitle: String?
     private var renderedAccessibilityValue: String?
 
@@ -61,15 +61,14 @@ final class StatusItemController: NSObject {
         guard let button = statusItem.button else { return }
         let presentation = StatusPresentation(state: state)
 
-        let linkState = state.ethernet.aggregateLink
-        if renderedLinkState != linkState {
+        if renderedSymbolName != presentation.networkSymbolName {
             let image = NSImage(
-                systemSymbolName: presentation.ethernetSymbolName,
-                accessibilityDescription: "Ethernet \(linkState.displayName.lowercased())"
-            ) ?? NSImage(systemSymbolName: "network", accessibilityDescription: "Ethernet")
+                systemSymbolName: presentation.networkSymbolName,
+                accessibilityDescription: presentation.connectionDescription
+            ) ?? NSImage(systemSymbolName: "network", accessibilityDescription: presentation.connectionDescription)
             image?.isTemplate = true
             button.image = image
-            renderedLinkState = linkState
+            renderedSymbolName = presentation.networkSymbolName
         }
 
         let title = " \(presentation.title)"

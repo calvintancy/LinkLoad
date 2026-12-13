@@ -59,10 +59,10 @@ new release ZIP and replace the existing app in `/Applications`.
   counts wired, active, inactive, and compressor pages against installed
   physical memory. It is not memory pressure or swap use, and RAM never changes
   the CPU or GPU label in the menu bar.
-- Ethernet shows physical link state, local IP addressing, and the wired route
-  state reported by macOS. **Reachable** means macOS has a route over wired
-  Ethernet. It does not prove that the internet or a particular website is
-  reachable.
+- Network shows the connection macOS is using now (Ethernet or Wi-Fi), each
+  adapter's link state and local IP addresses, and the route state reported by
+  macOS. **Reachable** means macOS has a route over the active connection. It
+  does not prove that the internet or a particular website is reachable.
 
 LinkLoad sends no telemetry and makes no HTTP reachability probe.
 

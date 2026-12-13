@@ -147,10 +147,19 @@ check(
     "GPU fallback parsing"
 )
 check(
-    EthernetSnapshot(adapters: [
+    NetworkSnapshot(ethernet: [
         .init(displayName: "Ethernet", bsdName: "en0", physicalLink: .connected, addresses: [])
-    ]).aggregateLink == .connected,
+    ]).ethernetLink == .connected,
     "Ethernet aggregation"
+)
+let checkWiFi = NetworkAdapter(kind: .wifi, displayName: "Wi-Fi", bsdName: "en0", physicalLink: .connected, addresses: [])
+check(
+    StatusPresentation(state: TelemetryState(network: NetworkSnapshot(wifi: checkWiFi))).networkSymbolName == "wifi",
+    "Wi-Fi only Mac shows the Wi-Fi icon"
+)
+check(
+    NetworkSnapshot(wifi: checkWiFi, primaryInterface: "utun4").activeConnection?.bsdName == "en0",
+    "VPN primary falls back to the physical connection"
 )
 
 let load = SystemLoadSnapshot(
@@ -339,7 +348,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (36 checks)")
+    print("LinkLoad core checks passed (38 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

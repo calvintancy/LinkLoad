@@ -19,7 +19,7 @@ public struct SystemLoadSnapshot: Equatable, Sendable {
 
 public struct TelemetryState: Equatable, Sendable {
     public internal(set) var load: SystemLoadSnapshot
-    public var ethernet: EthernetSnapshot
+    public var network: NetworkSnapshot
 
     public var cpu: LoadReading { load.cpu }
     public var cpuCores: [LoadReading] { load.cpuCores }
@@ -30,25 +30,25 @@ public struct TelemetryState: Equatable, Sendable {
         cpu: LoadReading = .warmingUp,
         gpu: GPULoadSnapshot = .init(reading: .warmingUp),
         memory: LoadReading = .warmingUp,
-        ethernet: EthernetSnapshot = .init()
+        network: NetworkSnapshot = .init()
     ) {
         load = SystemLoadSnapshot(cpu: cpu, gpu: gpu, memory: memory)
-        self.ethernet = ethernet
+        self.network = network
     }
 
     public init(
         load: SystemLoadSnapshot,
-        ethernet: EthernetSnapshot = .init()
+        network: NetworkSnapshot = .init()
     ) {
         self.load = load
-        self.ethernet = ethernet
+        self.network = network
     }
 }
 
 public enum TelemetryEvent: Equatable, Sendable {
     case load(SystemLoadSnapshot)
-    case ethernetAdapters([EthernetAdapter])
-    case wiredRoute(WiredRouteState)
+    case networkAdapters(ethernet: [NetworkAdapter], wifi: NetworkAdapter?, primaryInterface: String?)
+    case route(RouteState)
 }
 
 public enum TelemetryReducer {
@@ -58,10 +58,12 @@ public enum TelemetryReducer {
         switch event {
         case let .load(snapshot):
             state.load = snapshot
-        case let .ethernetAdapters(adapters):
-            state.ethernet = EthernetSnapshot(adapters: adapters, route: state.ethernet.route)
-        case let .wiredRoute(route):
-            state.ethernet = EthernetSnapshot(adapters: state.ethernet.adapters, route: route)
+        case let .networkAdapters(ethernet, wifi, primaryInterface):
+            state.network.ethernet = ethernet
+            state.network.wifi = wifi
+            state.network.primaryInterface = primaryInterface
+        case let .route(route):
+            state.network.route = route
         }
         return state != original
     }

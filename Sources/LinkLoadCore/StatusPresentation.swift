@@ -1,9 +1,10 @@
 public struct StatusPresentation: Equatable, Sendable {
     public static let accessibilityLabel = "LinkLoad status"
-    public static let accessibilityHelp = "Shows wired Ethernet state and the higher of CPU and GPU load. Click for details."
+    public static let accessibilityHelp = "Shows the network connection and the higher of CPU and GPU load. Click for details."
 
     public let title: String
-    public let ethernetSymbolName: String
+    public let networkSymbolName: String
+    public let connectionDescription: String
     public let accessibilityValue: String
     public let dominantLoad: DominantLoad
 
@@ -11,9 +12,10 @@ public struct StatusPresentation: Equatable, Sendable {
         let dominant = Self.dominant(cpu: state.cpu, gpu: state.gpu.reading)
         dominantLoad = dominant
         title = dominant.title
-        ethernetSymbolName = Self.ethernetSymbolName(state.ethernet.aggregateLink)
+        networkSymbolName = Self.networkSymbolName(state.network)
+        connectionDescription = Self.connectionDescription(state.network)
         accessibilityValue = [
-            "Ethernet \(state.ethernet.aggregateLink.accessibilityName)",
+            connectionDescription,
             state.cpu.accessibilityDescription(resource: "CPU"),
             state.gpu.reading.accessibilityDescription(resource: "GPU"),
             "showing \(dominant.reading.accessibilityDescription(resource: dominant.resource.fullName).lowercased())",
@@ -37,21 +39,23 @@ public struct StatusPresentation: Equatable, Sendable {
         }
     }
 
-    public static func ethernetSymbolName(_ state: PhysicalLinkState) -> String {
-        switch state {
-        case .connected: "cable.connector"
-        case .disconnected: "cable.connector.slash"
-        case .unknown: "cable.connector"
+    private static func networkSymbolName(_ network: NetworkSnapshot) -> String {
+        if network.ethernet.contains(where: { $0.physicalLink == .connected }) {
+            return "cable.connector"
         }
+        if let wifi = network.wifi {
+            return wifi.physicalLink == .connected ? "wifi" : "wifi.slash"
+        }
+        return "cable.connector.slash"
     }
-}
 
-private extension PhysicalLinkState {
-    var accessibilityName: String {
-        switch self {
-        case .connected: "connected"
-        case .disconnected: "disconnected"
-        case .unknown: "unknown"
+    private static func connectionDescription(_ network: NetworkSnapshot) -> String {
+        if network.ethernet.contains(where: { $0.physicalLink == .connected }) {
+            return "Ethernet connected"
         }
+        if network.wifi?.physicalLink == .connected {
+            return "Wi-Fi connected"
+        }
+        return "Not connected"
     }
 }

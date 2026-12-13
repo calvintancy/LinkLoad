@@ -173,56 +173,92 @@ final class PhysicalMemoryOccupancyTests: XCTestCase {
     }
 }
 
-final class EthernetReducerTests: XCTestCase {
+final class NetworkReducerTests: XCTestCase {
     func testAggregateAndPrimaryAdapter() {
-        let connected = EthernetAdapter(
+        let connected = NetworkAdapter(
             displayName: "Ethernet",
             bsdName: "en0",
             physicalLink: .connected,
             addresses: []
         )
-        let unknown = EthernetAdapter(
+        let unknown = NetworkAdapter(
             displayName: "Dock",
             bsdName: "en5",
             physicalLink: .unknown,
             addresses: []
         )
-        let disconnected = EthernetAdapter(
+        let disconnected = NetworkAdapter(
             displayName: "Adapter",
             bsdName: "en6",
             physicalLink: .disconnected,
             addresses: []
         )
 
-        XCTAssertEqual(EthernetSnapshot().aggregateLink, .unknown)
-        XCTAssertEqual(EthernetSnapshot(adapters: [disconnected]).aggregateLink, .disconnected)
-        XCTAssertEqual(EthernetSnapshot(adapters: [disconnected, unknown]).aggregateLink, .unknown)
+        XCTAssertEqual(NetworkSnapshot().ethernetLink, .unknown)
+        XCTAssertEqual(NetworkSnapshot(ethernet: [disconnected]).ethernetLink, .disconnected)
+        XCTAssertEqual(NetworkSnapshot(ethernet: [disconnected, unknown]).ethernetLink, .unknown)
         XCTAssertEqual(
-            EthernetSnapshot(adapters: [disconnected, connected, unknown]).aggregateLink,
+            NetworkSnapshot(ethernet: [disconnected, connected, unknown]).ethernetLink,
             .connected
         )
         XCTAssertEqual(
-            EthernetSnapshot(adapters: [disconnected, connected]).primaryAdapter,
+            NetworkSnapshot(ethernet: [disconnected, connected]).primaryEthernet,
             connected
         )
     }
 
     func testReducerOrderAndIdempotence() {
-        let adapters = [EthernetAdapter(
+        let adapters = [NetworkAdapter(
             displayName: "Ethernet",
             bsdName: "en0",
             physicalLink: .connected,
             addresses: ["192.0.2.1"]
         )]
         var first = TelemetryState()
-        XCTAssertTrue(TelemetryReducer.reduce(&first, event: .ethernetAdapters(adapters)))
-        XCTAssertTrue(TelemetryReducer.reduce(&first, event: .wiredRoute(.reachable)))
-        XCTAssertFalse(TelemetryReducer.reduce(&first, event: .wiredRoute(.reachable)))
+        XCTAssertTrue(TelemetryReducer.reduce(&first, event: .networkAdapters(ethernet: adapters, wifi: nil, primaryInterface: nil)))
+        XCTAssertTrue(TelemetryReducer.reduce(&first, event: .route(.reachable)))
+        XCTAssertFalse(TelemetryReducer.reduce(&first, event: .route(.reachable)))
 
         var second = TelemetryState()
-        TelemetryReducer.reduce(&second, event: .wiredRoute(.reachable))
-        TelemetryReducer.reduce(&second, event: .ethernetAdapters(adapters))
+        TelemetryReducer.reduce(&second, event: .route(.reachable))
+        TelemetryReducer.reduce(&second, event: .networkAdapters(ethernet: adapters, wifi: nil, primaryInterface: nil))
         XCTAssertEqual(first, second)
+    }
+}
+
+final class NetworkSnapshotTests: XCTestCase {
+    func testActiveConnectionFollowsPrimaryInterface() {
+        let ethernet = adapter("en5", .ethernet, .connected), wifi = adapter("en0", .wifi, .connected)
+        XCTAssertEqual(NetworkSnapshot(ethernet: [ethernet], wifi: wifi, primaryInterface: "en0").activeConnection, wifi)
+        XCTAssertEqual(NetworkSnapshot(ethernet: [ethernet], wifi: wifi, primaryInterface: "en5").activeConnection, ethernet)
+    }
+
+    func testActiveConnectionFallsBackWhenPrimaryIsAnotherInterface() {
+        let unplugged = adapter("en5", .ethernet, .disconnected), plugged = adapter("en5", .ethernet, .connected)
+        let wifi = adapter("en0", .wifi, .connected)
+        XCTAssertEqual(NetworkSnapshot(ethernet: [unplugged], wifi: wifi, primaryInterface: "utun4").activeConnection, wifi)
+        XCTAssertEqual(NetworkSnapshot(ethernet: [plugged], wifi: wifi, primaryInterface: "utun4").activeConnection, plugged)
+        XCTAssertNil(NetworkSnapshot(ethernet: [unplugged], wifi: adapter("en0", .wifi, .disconnected)).activeConnection)
+    }
+
+    func testMenuIconAndConnectionDescription() {
+        let cases: [(NetworkSnapshot, String, String)] = [
+            (NetworkSnapshot(ethernet: [adapter("en5", .ethernet, .connected)], wifi: adapter("en0", .wifi, .connected)),
+             "cable.connector", "Ethernet connected"),
+            (NetworkSnapshot(ethernet: [adapter("en5", .ethernet, .disconnected)], wifi: adapter("en0", .wifi, .connected)),
+             "wifi", "Wi-Fi connected"),
+            (NetworkSnapshot(wifi: adapter("en0", .wifi, .disconnected)), "wifi.slash", "Not connected"),
+            (NetworkSnapshot(), "cable.connector.slash", "Not connected"),
+        ]
+        for (network, symbol, description) in cases {
+            let presentation = StatusPresentation(state: TelemetryState(network: network))
+            XCTAssertEqual(presentation.networkSymbolName, symbol)
+            XCTAssertEqual(presentation.connectionDescription, description)
+        }
+    }
+
+    private func adapter(_ bsdName: String, _ kind: NetworkAdapterKind, _ link: PhysicalLinkState) -> NetworkAdapter {
+        NetworkAdapter(kind: kind, displayName: kind.displayName, bsdName: bsdName, physicalLink: link, addresses: [])
     }
 }
 
@@ -375,8 +411,8 @@ final class StatusPresentationTests: XCTestCase {
         let state = TelemetryState(
             cpu: .available(72),
             gpu: .init(reading: .available(84), matchedDevices: 1, reportingDevices: 1),
-            ethernet: .init(
-                adapters: [.init(
+            network: .init(
+                ethernet: [.init(
                     displayName: "USB Ethernet",
                     bsdName: "en5",
                     physicalLink: .connected,
@@ -387,7 +423,7 @@ final class StatusPresentationTests: XCTestCase {
         )
         let presentation = StatusPresentation(state: state)
         XCTAssertEqual(presentation.title, "G 84%")
-        XCTAssertEqual(presentation.ethernetSymbolName, "cable.connector")
+        XCTAssertEqual(presentation.networkSymbolName, "cable.connector")
         XCTAssertEqual(StatusPresentation.accessibilityLabel, "LinkLoad status")
         XCTAssertEqual(
             presentation.accessibilityValue,
@@ -395,7 +431,7 @@ final class StatusPresentationTests: XCTestCase {
         )
         XCTAssertEqual(
             StatusPresentation.accessibilityHelp,
-            "Shows wired Ethernet state and the higher of CPU and GPU load. Click for details."
+            "Shows the network connection and the higher of CPU and GPU load. Click for details."
         )
     }
 }

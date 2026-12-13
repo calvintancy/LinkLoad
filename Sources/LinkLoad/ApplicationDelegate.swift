@@ -7,7 +7,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private let launchAtLogin = LaunchAtLoginModel()
     private let windowSnapping = WindowSnappingFeature()
     private var loadMonitor: SystemLoadMonitor?
-    private var ethernetMonitor: EthernetMonitor?
+    private var networkMonitor: NetworkMonitor?
     private var statusController: StatusItemController?
     private var diagnosticTask: Task<Void, Never>?
 
@@ -26,12 +26,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
 
         let loadMonitor = SystemLoadMonitor(deliver: deliver)
-        let ethernetMonitor = EthernetMonitor(deliver: deliver)
+        let networkMonitor = NetworkMonitor(deliver: deliver)
         self.loadMonitor = loadMonitor
-        self.ethernetMonitor = ethernetMonitor
+        self.networkMonitor = networkMonitor
 
         loadMonitor.start()
-        ethernetMonitor.start()
+        networkMonitor.start()
 
         if ProcessInfo.processInfo.environment["LINKLOAD_DIAGNOSTICS"] == "1" {
             diagnosticTask = Task { @MainActor [weak self] in
@@ -46,7 +46,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         windowSnapping.stop()
         loadMonitor?.stop()
-        ethernetMonitor?.stop()
+        networkMonitor?.stop()
         diagnosticTask?.cancel()
         statusController?.dispose()
         statusController = nil
@@ -55,19 +55,21 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private func printDiagnostics() {
         let state = store.state
         let presentation = StatusPresentation(state: state)
-        print("menu=\(presentation.ethernetSymbolName) \(presentation.title)")
+        print("menu=\(presentation.networkSymbolName) \(presentation.title)")
         print("cpu=\(state.cpu.shortValue)")
         print("gpu=\(state.gpu.reading.shortValue) [\(state.gpu.coverageDescription)]")
         print("ram=\(state.memory.shortValue)")
-        print("ethernet=\(state.ethernet.aggregateLink.displayName)")
-        print("wired_route=\(state.ethernet.route.displayName)")
+        print("connection=\(presentation.connectionDescription)")
+        let active = state.network.activeConnection
+        print("active_connection=\(active.map { "\($0.kind.displayName) \($0.bsdName)" } ?? "none")")
+        print("route=\(state.network.route.displayName)")
         print("launch_at_login=\(launchAtLogin.state.diagnosticDescription)")
         print("window_snapping_intent=\(windowSnapping.state.intentDiagnostic)")
         print("window_snapping_permission=\(windowSnapping.state.permissionDiagnostic)")
         print("window_snapping_shortcuts=\(windowSnapping.state.shortcutDiagnostic)")
         print("window_snapping_chord=\(WindowSnappingFeature.shortcutDescription)")
         print("window_snapping_last_action=\(windowSnapping.state.actionDiagnostic)")
-        for adapter in state.ethernet.adapters {
+        for adapter in state.network.ethernet + [state.network.wifi].compactMap({ $0 }) {
             print("adapter=\(adapter.displayName) (\(adapter.bsdName)) \(adapter.physicalLink.displayName) \(adapter.addresses.joined(separator: ","))")
         }
     }

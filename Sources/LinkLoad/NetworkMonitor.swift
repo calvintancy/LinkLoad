@@ -10,11 +10,11 @@ private func dynamicStoreDidChange(
     _ info: UnsafeMutableRawPointer?
 ) {
     guard let info else { return }
-    Unmanaged<EthernetMonitor>.fromOpaque(info).takeUnretainedValue().emitAdapters()
+    Unmanaged<NetworkMonitor>.fromOpaque(info).takeUnretainedValue().emitAdapters()
 }
 
-final class EthernetMonitor: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "app.linkload.ethernet", qos: .utility)
+final class NetworkMonitor: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "app.linkload.network", qos: .utility)
     private let deliver: @Sendable (TelemetryEvent) -> Void
     private var dynamicStore: SCDynamicStore?
     private var pathMonitor: NWPathMonitor?
@@ -49,7 +49,12 @@ final class EthernetMonitor: @unchecked Sendable {
 
     fileprivate func emitAdapters() {
         guard running else { return }
-        deliver(.ethernetAdapters(readAdapters()))
+        let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
+        deliver(.networkAdapters(
+            ethernet: readEthernetAdapters(interfaces),
+            wifi: readWiFiAdapter(interfaces),
+            primaryInterface: readPrimaryInterface()
+        ))
     }
 
     private func installDynamicStore() {
@@ -62,19 +67,23 @@ final class EthernetMonitor: @unchecked Sendable {
         )
         guard let store = SCDynamicStoreCreate(
             kCFAllocatorDefault,
-            "app.linkload.ethernet" as CFString,
+            "app.linkload.network" as CFString,
             dynamicStoreDidChange,
             &context
         ) else {
             return
         }
 
+        let keys = [
+            "State:/Network/Global/IPv4",
+            "State:/Network/Global/IPv6",
+        ] as CFArray
         let patterns = [
             "State:/Network/Interface/.*/Link",
             "State:/Network/Interface/.*/IPv4",
             "State:/Network/Interface/.*/IPv6",
         ] as CFArray
-        guard SCDynamicStoreSetNotificationKeys(store, nil, patterns),
+        guard SCDynamicStoreSetNotificationKeys(store, keys, patterns),
               SCDynamicStoreSetDispatchQueue(store, queue)
         else {
             return
@@ -83,10 +92,10 @@ final class EthernetMonitor: @unchecked Sendable {
     }
 
     private func installPathMonitor() {
-        let monitor = NWPathMonitor(requiredInterfaceType: .wiredEthernet)
+        let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
-            let route: WiredRouteState
+            let route: RouteState
             switch path.status {
             case .satisfied:
                 route = .reachable
@@ -97,19 +106,15 @@ final class EthernetMonitor: @unchecked Sendable {
             @unknown default:
                 route = .unknown
             }
-            self.deliver(.wiredRoute(route))
+            self.deliver(.route(route))
             self.emitAdapters()
         }
         pathMonitor = monitor
         monitor.start(queue: queue)
     }
 
-    private func readAdapters() -> [EthernetAdapter] {
-        guard let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] else {
-            return []
-        }
-
-        return interfaces.compactMap { interface in
+    private func readEthernetAdapters(_ interfaces: [SCNetworkInterface]) -> [NetworkAdapter] {
+        interfaces.compactMap { interface in
             guard let interfaceType = SCNetworkInterfaceGetInterfaceType(interface),
                   interfaceType as String == kSCNetworkInterfaceTypeEthernet as String,
                   let bsdValue = SCNetworkInterfaceGetBSDName(interface)
@@ -122,12 +127,7 @@ final class EthernetMonitor: @unchecked Sendable {
             guard !displayName.localizedCaseInsensitiveContains("Thunderbolt") else {
                 return nil
             }
-            return EthernetAdapter(
-                displayName: displayName,
-                bsdName: bsdName,
-                physicalLink: physicalLink(for: bsdName),
-                addresses: addresses(for: bsdName)
-            )
+            return adapter(.ethernet, displayName: displayName, bsdName: bsdName)
         }
         .sorted { lhs, rhs in
             if lhs.physicalLink != rhs.physicalLink {
@@ -135,6 +135,45 @@ final class EthernetMonitor: @unchecked Sendable {
             }
             return lhs.bsdName.localizedStandardCompare(rhs.bsdName) == .orderedAscending
         }
+    }
+
+    private func readWiFiAdapter(_ interfaces: [SCNetworkInterface]) -> NetworkAdapter? {
+        for interface in interfaces {
+            guard let interfaceType = SCNetworkInterfaceGetInterfaceType(interface),
+                  interfaceType as String == kSCNetworkInterfaceTypeIEEE80211 as String,
+                  let bsdValue = SCNetworkInterfaceGetBSDName(interface)
+            else {
+                continue
+            }
+            let displayName = (SCNetworkInterfaceGetLocalizedDisplayName(interface) as String?) ?? "Wi-Fi"
+            return adapter(.wifi, displayName: displayName, bsdName: bsdValue as String)
+        }
+        return nil
+    }
+
+    private func adapter(_ kind: NetworkAdapterKind, displayName: String, bsdName: String) -> NetworkAdapter {
+        NetworkAdapter(
+            kind: kind,
+            displayName: displayName,
+            bsdName: bsdName,
+            physicalLink: physicalLink(for: bsdName),
+            addresses: addresses(for: bsdName)
+        )
+    }
+
+    /// The interface macOS routes through: IPv4's primary interface, else IPv6's.
+    private func readPrimaryInterface() -> String? {
+        guard let dynamicStore else { return nil }
+        for family in ["IPv4", "IPv6"] {
+            if let dictionary = SCDynamicStoreCopyValue(
+                dynamicStore,
+                "State:/Network/Global/\(family)" as CFString
+            ) as? [String: Any],
+               let primary = dictionary[kSCDynamicStorePropNetPrimaryInterface as String] as? String {
+                return primary
+            }
+        }
+        return nil
     }
 
     private func physicalLink(for bsdName: String) -> PhysicalLinkState {
