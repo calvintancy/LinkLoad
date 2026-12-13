@@ -63,6 +63,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let active = state.network.activeConnection
         print("active_connection=\(active.map { "\($0.kind.displayName) \($0.bsdName)" } ?? "none")")
         print("route=\(state.network.route.displayName)")
+        print("speed=\(state.throughput.text ?? "none")")
         print("launch_at_login=\(launchAtLogin.state.diagnosticDescription)")
         print("window_snapping_intent=\(windowSnapping.state.intentDiagnostic)")
         print("window_snapping_permission=\(windowSnapping.state.permissionDiagnostic)")

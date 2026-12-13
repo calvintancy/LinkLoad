@@ -1,5 +1,6 @@
 import Darwin
 import Dispatch
+import Foundation
 import LinkLoadCore
 
 final class SystemLoadMonitor: @unchecked Sendable {
@@ -51,7 +52,34 @@ final class SystemLoadMonitor: @unchecked Sendable {
         let cpuCores = Self.readCoreTicks().map { coreCalculator.sample($0) } ?? []
         let gpu = gpuReader.read()
         let memory = memoryReader.read()
-        deliver(.load(SystemLoadSnapshot(cpu: cpu, cpuCores: cpuCores, gpu: gpu, memory: memory)))
+        deliver(.load(SystemLoadSnapshot(
+            cpu: cpu,
+            cpuCores: cpuCores,
+            gpu: gpu,
+            memory: memory,
+            interfaceCounters: Self.readInterfaceCounters()
+        )))
+    }
+
+    /// Byte counters of every network interface, from the link-level entries of `getifaddrs`.
+    private static func readInterfaceCounters() -> InterfaceCounterSample? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+
+        var interfaces: [String: InterfaceByteCounters] = [:]
+        var cursor = list
+        while let entry = cursor {
+            if entry.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
+               let data = entry.pointee.ifa_data?.assumingMemoryBound(to: if_data.self).pointee {
+                interfaces[String(cString: entry.pointee.ifa_name)] = InterfaceByteCounters(
+                    received: data.ifi_ibytes,
+                    sent: data.ifi_obytes
+                )
+            }
+            cursor = entry.pointee.ifa_next
+        }
+        return InterfaceCounterSample(uptime: ProcessInfo.processInfo.systemUptime, interfaces: interfaces)
     }
 
     private static func readCoreTicks() -> [CPUTicks]? {

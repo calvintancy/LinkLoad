@@ -3,6 +3,7 @@ import SwiftUI
 
 struct NetworkSection: View {
     let network: NetworkSnapshot
+    let throughput: NetworkThroughput
     let symbolName: String
 
     var body: some View {
@@ -56,6 +57,12 @@ struct NetworkSection: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            if let speed = throughput.text {
+                Text(speed)
+                    .font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .accessibilityElement(children: .combine)
     }

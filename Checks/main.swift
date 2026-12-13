@@ -161,6 +161,15 @@ check(
     NetworkSnapshot(wifi: checkWiFi, primaryInterface: "utun4").activeConnection?.bsdName == "en0",
     "VPN primary falls back to the physical connection"
 )
+check(
+    NetworkThroughput.between(
+        InterfaceCounterSample(uptime: 0, interfaces: ["en0": .init(received: UInt32.max - 999, sent: 0)]),
+        InterfaceCounterSample(uptime: 2, interfaces: ["en0": .init(received: 1_000, sent: 0)]),
+        interface: "en0"
+    ) == .rate(receivedPerSecond: 1_000, sentPerSecond: 0),
+    "Speed survives a 32-bit counter wrap"
+)
+check(NetworkThroughput.rateText(bytesPerSecond: 12_400_000) == "12.4 MB/s", "Speed text uses decimal units")
 
 let load = SystemLoadSnapshot(
     cpu: .available(41),
@@ -348,7 +357,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (38 checks)")
+    print("LinkLoad core checks passed (40 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

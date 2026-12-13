@@ -17,7 +17,11 @@ struct StatusDetailView: View {
                 header
                 loadSection
                 Divider()
-                NetworkSection(network: store.state.network, symbolName: presentation.networkSymbolName)
+                NetworkSection(
+                    network: store.state.network,
+                    throughput: store.state.throughput,
+                    symbolName: presentation.networkSymbolName
+                )
                 Divider()
                 windowSnappingSection
                 Divider()

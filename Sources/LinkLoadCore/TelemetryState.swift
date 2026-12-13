@@ -3,23 +3,28 @@ public struct SystemLoadSnapshot: Equatable, Sendable {
     public let cpuCores: [LoadReading]
     public let gpu: GPULoadSnapshot
     public let memory: LoadReading
+    public let interfaceCounters: InterfaceCounterSample?
 
     public init(
         cpu: LoadReading = .warmingUp,
         cpuCores: [LoadReading] = [],
         gpu: GPULoadSnapshot = .init(reading: .warmingUp),
-        memory: LoadReading = .warmingUp
+        memory: LoadReading = .warmingUp,
+        interfaceCounters: InterfaceCounterSample? = nil
     ) {
         self.cpu = cpu
         self.cpuCores = cpuCores
         self.gpu = gpu
         self.memory = memory
+        self.interfaceCounters = interfaceCounters
     }
 }
 
 public struct TelemetryState: Equatable, Sendable {
     public internal(set) var load: SystemLoadSnapshot
     public var network: NetworkSnapshot
+    /// Speed of the active connection, measured between the last two load samples.
+    public internal(set) var throughput: NetworkThroughput = .warmingUp
 
     public var cpu: LoadReading { load.cpu }
     public var cpuCores: [LoadReading] { load.cpuCores }
@@ -57,6 +62,11 @@ public enum TelemetryReducer {
         let original = state
         switch event {
         case let .load(snapshot):
+            state.throughput = .between(
+                state.load.interfaceCounters,
+                snapshot.interfaceCounters,
+                interface: state.network.activeConnection?.bsdName
+            )
             state.load = snapshot
         case let .networkAdapters(ethernet, wifi, primaryInterface):
             state.network.ethernet = ethernet

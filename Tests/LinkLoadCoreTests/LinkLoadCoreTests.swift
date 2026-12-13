@@ -262,6 +262,54 @@ final class NetworkSnapshotTests: XCTestCase {
     }
 }
 
+final class NetworkThroughputTests: XCTestCase {
+    func testRateFromCounterDeltasOverElapsedTime() {
+        let throughput = NetworkThroughput.between(sample(uptime: 100, ["en0": (1_000, 500)]),
+                                                   sample(uptime: 102, ["en0": (25_801_000, 620_500)]), interface: "en0")
+        XCTAssertEqual(throughput, .rate(receivedPerSecond: 12_900_000, sentPerSecond: 310_000))
+        XCTAssertEqual(throughput.text, "↓ 12.9 MB/s ↑ 310 KB/s")
+    }
+
+    func testCountersThatWrapPastUInt32MaxStillGiveTheRate() {
+        XCTAssertEqual(NetworkThroughput.between(sample(uptime: 0, ["en0": (UInt32.max - 999, 0)]),
+                                                 sample(uptime: 2, ["en0": (1_000, 0)]), interface: "en0"),
+                       .rate(receivedPerSecond: 1_000, sentPerSecond: 0))
+    }
+
+    func testWarmsUpForANewInterfaceAndIsUnavailableWithoutOne() {
+        let current = sample(uptime: 2, ["en5": (5_000, 0)])
+        XCTAssertEqual(NetworkThroughput.between(nil, current, interface: "en5"), .warmingUp)
+        XCTAssertEqual(NetworkThroughput.between(sample(uptime: 0, ["en0": (1, 1)]), current, interface: "en5"), .warmingUp)
+        XCTAssertEqual(NetworkThroughput.between(sample(uptime: 0, [:]), current, interface: nil), .unavailable)
+        XCTAssertEqual(NetworkThroughput.between(sample(uptime: 0, [:]), current, interface: "en0"), .unavailable)
+        XCTAssertEqual(NetworkThroughput.warmingUp.text, "↓ -- ↑ --")
+        XCTAssertNil(NetworkThroughput.unavailable.text)
+    }
+
+    func testSwitchingTheActiveConnectionUsesThatInterfacesOwnCounters() {
+        let wifi = adapter("en1", .wifi, .connected)
+        var state = TelemetryState(network: NetworkSnapshot(ethernet: [adapter("en0", .ethernet, .connected)], wifi: wifi, primaryInterface: "en0"))
+        TelemetryReducer.reduce(&state, event: .load(SystemLoadSnapshot(interfaceCounters: sample(uptime: 10, ["en0": (9_000_000, 0), "en1": (1_000, 0)]))))
+        TelemetryReducer.reduce(&state, event: .networkAdapters(ethernet: [adapter("en0", .ethernet, .disconnected)], wifi: wifi, primaryInterface: "en1"))
+        TelemetryReducer.reduce(&state, event: .load(SystemLoadSnapshot(interfaceCounters: sample(uptime: 12, ["en0": (9_000_000, 0), "en1": (3_000, 0)]))))
+        XCTAssertEqual(state.throughput, .rate(receivedPerSecond: 1_000, sentPerSecond: 0))
+    }
+
+    func testRateTextUsesDecimalUnits() {
+        let cases: [(UInt64, String)] = [(0, "0 B/s"), (999, "999 B/s"), (1_000, "1 KB/s"), (310_000, "310 KB/s"),
+            (999_499, "999 KB/s"), (999_500, "1.0 MB/s"), (12_400_000, "12.4 MB/s"), (2_340_000_000, "2.3 GB/s")]
+        for (bytes, text) in cases { XCTAssertEqual(NetworkThroughput.rateText(bytesPerSecond: bytes), text) }
+    }
+
+    private func sample(uptime: TimeInterval, _ counters: [String: (UInt32, UInt32)]) -> InterfaceCounterSample {
+        InterfaceCounterSample(uptime: uptime, interfaces: counters.mapValues { InterfaceByteCounters(received: $0.0, sent: $0.1) })
+    }
+
+    private func adapter(_ bsdName: String, _ kind: NetworkAdapterKind, _ link: PhysicalLinkState) -> NetworkAdapter {
+        NetworkAdapter(kind: kind, displayName: kind.displayName, bsdName: bsdName, physicalLink: link, addresses: [])
+    }
+}
+
 final class SystemLoadReducerTests: XCTestCase {
     func testLoadEventUpdatesCPUAndGPURAMAtomicallyAndIsIdempotent() {
         let snapshot = SystemLoadSnapshot(
