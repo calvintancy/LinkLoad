@@ -58,7 +58,8 @@ struct StatusDetailView: View {
                 name: "CPU",
                 reading: store.state.cpu,
                 isLeader: presentation.dominantLoad.resource == .cpu,
-                tint: .orange
+                tint: .orange,
+                cores: store.state.cpuCores
             )
             LoadRow(
                 name: "GPU",
@@ -249,6 +250,7 @@ private struct LoadRow: View {
     let tint: Color
     var footnote: String?
     var displaysTintWhenNotLeader = false
+    var cores: [LoadReading] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -280,7 +282,9 @@ private struct LoadRow: View {
 
     @ViewBuilder
     private var progress: some View {
-        if let percentage = reading.percentage {
+        if !cores.isEmpty {
+            coreSquares
+        } else if let percentage = reading.percentage {
             ProgressView(value: Double(percentage), total: 100)
                 .progressViewStyle(.linear)
                 .tint(progressTint)
@@ -304,6 +308,29 @@ private struct LoadRow: View {
 
     private var progressTint: Color {
         isLeader || displaysTintWhenNotLeader ? tint : .secondary.opacity(0.55)
+    }
+
+    private var coreSquares: some View {
+        HStack(spacing: 3) {
+            ForEach(cores.indices, id: \.self) { index in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.secondary.opacity(0.12))
+                    .overlay {
+                        Rectangle()
+                            .fill(progressTint)
+                            .scaleEffect(
+                                x: 1,
+                                y: CGFloat(cores[index].percentage ?? 0) / 100,
+                                anchor: .bottom
+                            )
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
+            }
+        }
+        .frame(height: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) cores")
+        .accessibilityValue(cores.map(\.shortValue).joined(separator: ", "))
     }
 }
 

@@ -33,6 +33,18 @@ final class CPULoadTests: XCTestCase {
             .available(50)
         )
     }
+
+    func testReportsEachCoreAndWarmsUpWhenCoreCountChanges() {
+        var calculator = CPUCoreLoadCalculator()
+        let idle = CPUTicks(user: 0, system: 0, idle: 100, nice: 0)
+        XCTAssertEqual(calculator.sample([idle, idle]), [.warmingUp, .warmingUp])
+        let busy = [
+            CPUTicks(user: 75, system: 0, idle: 125, nice: 0),
+            CPUTicks(user: 0, system: 10, idle: 190, nice: 0),
+        ]
+        XCTAssertEqual(calculator.sample(busy), [.available(75), .available(10)])
+        XCTAssertEqual(calculator.sample([idle]), [.warmingUp])
+    }
 }
 
 final class GPUPerformanceParserTests: XCTestCase {

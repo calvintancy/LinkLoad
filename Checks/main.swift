@@ -36,6 +36,17 @@ check(
 )
 check(CPUTicks.utilization(from: previous, to: previous) == nil, "CPU zero delta")
 
+var coreCalculator = CPUCoreLoadCalculator()
+let idleCore = CPUTicks(user: 0, system: 0, idle: 100, nice: 0)
+check(coreCalculator.sample([idleCore, idleCore]) == [.warmingUp, .warmingUp], "CPU per-core warm-up")
+check(
+    coreCalculator.sample([
+        CPUTicks(user: 75, system: 0, idle: 125, nice: 0),
+        CPUTicks(user: 0, system: 10, idle: 190, nice: 0),
+    ]) == [.available(75), .available(10)],
+    "CPU per-core utilization"
+)
+
 let memory = PhysicalMemoryOccupancy.reading(
     wiredPages: 10,
     inactivePages: 20,
@@ -315,7 +326,7 @@ check(
 )
 
 if failures.isEmpty {
-    print("LinkLoad core checks passed (33 checks)")
+    print("LinkLoad core checks passed (35 checks)")
 } else {
     for failure in failures {
         print("FAIL: \(failure)")

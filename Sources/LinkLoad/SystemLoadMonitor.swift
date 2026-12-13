@@ -7,6 +7,7 @@ final class SystemLoadMonitor: @unchecked Sendable {
     private let deliver: @Sendable (TelemetryEvent) -> Void
     private var timer: DispatchSourceTimer?
     private var cpuCalculator = CPULoadCalculator()
+    private var coreCalculator = CPUCoreLoadCalculator()
     private let gpuReader = IORegistryGPUReader()
     private let memoryReader = HostMemoryReader()
 
@@ -47,9 +48,43 @@ final class SystemLoadMonitor: @unchecked Sendable {
         } else {
             cpu = .unavailable
         }
+        let cpuCores = Self.readCoreTicks().map { coreCalculator.sample($0) } ?? []
         let gpu = gpuReader.read()
         let memory = memoryReader.read()
-        deliver(.load(SystemLoadSnapshot(cpu: cpu, gpu: gpu, memory: memory)))
+        deliver(.load(SystemLoadSnapshot(cpu: cpu, cpuCores: cpuCores, gpu: gpu, memory: memory)))
+    }
+
+    private static func readCoreTicks() -> [CPUTicks]? {
+        var processorCount: natural_t = 0
+        var info: processor_info_array_t?
+        var infoCount: mach_msg_type_number_t = 0
+        guard host_processor_info(
+            mach_host_self(),
+            PROCESSOR_CPU_LOAD_INFO,
+            &processorCount,
+            &info,
+            &infoCount
+        ) == KERN_SUCCESS, let info else { return nil }
+        defer {
+            vm_deallocate(
+                mach_task_self_,
+                vm_address_t(bitPattern: info),
+                vm_size_t(Int(infoCount) * MemoryLayout<integer_t>.stride)
+            )
+        }
+
+        return (0 ..< Int(processorCount)).map { core in
+            let base = core * Int(CPU_STATE_MAX)
+            func ticks(_ state: Int32) -> UInt64 {
+                UInt64(UInt32(bitPattern: info[base + Int(state)]))
+            }
+            return CPUTicks(
+                user: ticks(CPU_STATE_USER),
+                system: ticks(CPU_STATE_SYSTEM),
+                idle: ticks(CPU_STATE_IDLE),
+                nice: ticks(CPU_STATE_NICE)
+            )
+        }
     }
 
     private static func readCPUTicks() -> CPUTicks? {

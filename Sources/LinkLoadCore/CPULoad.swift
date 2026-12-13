@@ -50,3 +50,20 @@ public struct CPULoadCalculator: Sendable {
         return .percentage(utilization)
     }
 }
+
+public struct CPUCoreLoadCalculator: Sendable {
+    private var previous: [CPUTicks] = []
+
+    public init() {}
+
+    /// Load of each core since the previous sample, in the order macOS numbers the cores.
+    public mutating func sample(_ cores: [CPUTicks]) -> [LoadReading] {
+        defer { previous = cores }
+        guard previous.count == cores.count else {
+            return Array(repeating: .warmingUp, count: cores.count)
+        }
+        return zip(previous, cores).map { previous, current in
+            CPUTicks.utilization(from: previous, to: current).map(LoadReading.percentage) ?? .warmingUp
+        }
+    }
+}
