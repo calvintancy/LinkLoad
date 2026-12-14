@@ -1,3 +1,5 @@
+import Foundation
+
 public enum PhysicalLinkState: Equatable, Sendable {
     case connected
     case disconnected
@@ -108,5 +110,13 @@ public struct NetworkSnapshot: Equatable, Sendable {
             return connected
         }
         return wifi?.physicalLink == .connected ? wifi : nil
+    }
+}
+
+public extension NetworkAdapter {
+    /// Thunderbolt Bridge's ports are Ethernet-type interfaces too, so names containing "Thunderbolt" are
+    /// left out, unless macOS routes through the interface, as it does through a Thunderbolt dock's Ethernet.
+    static func isListedEthernet(displayName: String, bsdName: String, primaryInterface: String?) -> Bool {
+        bsdName == primaryInterface || !displayName.localizedCaseInsensitiveContains("Thunderbolt")
     }
 }

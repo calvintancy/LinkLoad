@@ -241,6 +241,12 @@ final class NetworkSnapshotTests: XCTestCase {
         XCTAssertNil(NetworkSnapshot(ethernet: [unplugged], wifi: adapter("en0", .wifi, .disconnected)).activeConnection)
     }
 
+    func testThunderboltNamedEthernetIsListedWhenItIsThePrimaryInterface() {
+        XCTAssertFalse(NetworkAdapter.isListedEthernet(displayName: "Thunderbolt 1", bsdName: "en1", primaryInterface: "en0"))
+        XCTAssertTrue(NetworkAdapter.isListedEthernet(displayName: "Thunderbolt Ethernet Slot 1", bsdName: "en7", primaryInterface: "en7"))
+        XCTAssertTrue(NetworkAdapter.isListedEthernet(displayName: "USB 10/100/1000 LAN", bsdName: "en5", primaryInterface: nil))
+    }
+
     func testMenuIconAndConnectionDescription() {
         let cases: [(NetworkSnapshot, String, String)] = [
             (NetworkSnapshot(ethernet: [adapter("en5", .ethernet, .connected)], wifi: adapter("en0", .wifi, .connected)),

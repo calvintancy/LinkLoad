@@ -50,10 +50,11 @@ final class NetworkMonitor: @unchecked Sendable {
     fileprivate func emitAdapters() {
         guard running else { return }
         let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
+        let primaryInterface = readPrimaryInterface()
         deliver(.networkAdapters(
-            ethernet: readEthernetAdapters(interfaces),
+            ethernet: readEthernetAdapters(interfaces, primaryInterface: primaryInterface),
             wifi: readWiFiAdapter(interfaces),
-            primaryInterface: readPrimaryInterface()
+            primaryInterface: primaryInterface
         ))
     }
 
@@ -113,7 +114,7 @@ final class NetworkMonitor: @unchecked Sendable {
         monitor.start(queue: queue)
     }
 
-    private func readEthernetAdapters(_ interfaces: [SCNetworkInterface]) -> [NetworkAdapter] {
+    private func readEthernetAdapters(_ interfaces: [SCNetworkInterface], primaryInterface: String?) -> [NetworkAdapter] {
         interfaces.compactMap { interface in
             guard let interfaceType = SCNetworkInterfaceGetInterfaceType(interface),
                   interfaceType as String == kSCNetworkInterfaceTypeEthernet as String,
@@ -124,7 +125,11 @@ final class NetworkMonitor: @unchecked Sendable {
 
             let bsdName = bsdValue as String
             let displayName = (SCNetworkInterfaceGetLocalizedDisplayName(interface) as String?) ?? "Ethernet"
-            guard !displayName.localizedCaseInsensitiveContains("Thunderbolt") else {
+            guard NetworkAdapter.isListedEthernet(
+                displayName: displayName,
+                bsdName: bsdName,
+                primaryInterface: primaryInterface
+            ) else {
                 return nil
             }
             return adapter(.ethernet, displayName: displayName, bsdName: bsdName)
