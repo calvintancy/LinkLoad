@@ -1,5 +1,14 @@
 public struct StatusPresentation: Equatable, Sendable {
     public static let accessibilityLabel = "LinkLoad status"
+    /// The panel's height in points when the screen has room for it.
+    public static let preferredPanelHeight = 760.0
+
+    /// The panel's height for a screen whose visible area, below the menu bar, is this tall. The popover's
+    /// arrow and edges take about 26 pt more, and the rest is margin, so the panel's top stays on screen.
+    public static func panelHeight(visibleScreenHeight: Double) -> Double {
+        min(preferredPanelHeight, visibleScreenHeight - 40)
+    }
+
     public static let slowingDownNotice = "Your Mac is hot and is slowing down to cool off."
     public static let accessibilityHelp = "Shows the network connection and the higher of CPU and GPU load. Click for details."
 

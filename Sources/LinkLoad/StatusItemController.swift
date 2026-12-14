@@ -7,6 +7,7 @@ import SwiftUI
 final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
+    private let hostingController: NSHostingController<StatusDetailView>
     private let launchAtLogin: LaunchAtLoginModel
     private let windowSnapping: WindowSnappingFeature
     private let topApps: TopAppsModel
@@ -24,13 +25,7 @@ final class StatusItemController: NSObject {
         self.launchAtLogin = launchAtLogin
         self.windowSnapping = windowSnapping
         self.topApps = topApps
-        super.init()
-
-        popover.behavior = .transient
-        popover.delegate = self
-        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentSize = NSSize(width: 292, height: 760)
-        popover.contentViewController = NSHostingController(
+        hostingController = NSHostingController(
             rootView: StatusDetailView(
                 store: store,
                 launchAtLogin: launchAtLogin,
@@ -38,6 +33,13 @@ final class StatusItemController: NSObject {
                 topApps: topApps
             )
         )
+        super.init()
+
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        popover.contentSize = NSSize(width: 292, height: StatusPresentation.preferredPanelHeight)
+        popover.contentViewController = hostingController
 
         if let button = statusItem.button {
             button.target = self
@@ -89,6 +91,16 @@ final class StatusItemController: NSObject {
         }
     }
 
+    /// Shortens the panel on a short screen, so its top doesn't go off screen.
+    private func fitPanel(to screen: NSScreen?) {
+        let height = screen.map { StatusPresentation.panelHeight(visibleScreenHeight: $0.visibleFrame.height) }
+            ?? StatusPresentation.preferredPanelHeight
+        var view = hostingController.rootView
+        view.height = height
+        hostingController.rootView = view
+        popover.contentSize = NSSize(width: 292, height: height)
+    }
+
     @objc
     private func togglePopover(_ sender: Any?) {
         guard let button = statusItem.button else { return }
@@ -97,6 +109,7 @@ final class StatusItemController: NSObject {
         } else {
             launchAtLogin.refresh()
             windowSnapping.refresh()
+            fitPanel(to: button.window?.screen ?? NSScreen.main)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }

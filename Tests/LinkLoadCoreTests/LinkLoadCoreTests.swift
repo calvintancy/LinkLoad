@@ -529,6 +529,12 @@ final class LaunchAgentConfigurationTests: XCTestCase {
 }
 
 final class StatusPresentationTests: XCTestCase {
+    func testPanelHeightFitsTheScreenBelowTheMenuBar() {
+        XCTAssertEqual(StatusPresentation.panelHeight(visibleScreenHeight: 900), 760)
+        XCTAssertEqual(StatusPresentation.panelHeight(visibleScreenHeight: 768), 728)
+        XCTAssertEqual(StatusPresentation.panelHeight(visibleScreenHeight: 640), 600)
+    }
+
     func testCPUWinsTieAndGPUWinsOnlyWhenHigher() {
         XCTAssertEqual(
             StatusPresentation.dominant(cpu: .available(72), gpu: .available(72)),

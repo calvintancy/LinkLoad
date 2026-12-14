@@ -7,6 +7,8 @@ struct StatusDetailView: View {
     @ObservedObject var launchAtLogin: LaunchAtLoginModel
     @ObservedObject var windowSnapping: WindowSnappingFeature
     let topApps: TopAppsModel
+    /// Set to fit the screen each time the panel opens. The content scrolls.
+    var height = StatusPresentation.preferredPanelHeight
 
     private var presentation: StatusPresentation {
         StatusPresentation(state: store.state)
@@ -37,7 +39,7 @@ struct StatusDetailView: View {
             }
             .padding(16)
         }
-        .frame(width: 292, height: 760)
+        .frame(width: 292, height: height)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
