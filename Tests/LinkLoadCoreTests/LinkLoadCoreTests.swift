@@ -386,7 +386,7 @@ final class TopAppsTests: XCTestCase {
         var calculator = TopAppsCalculator()
         let apps = calculator.sample([process(10, Self.chromeMain, cpu: 0, mib: 200), process(11, Self.chromeHelper, cpu: 0, mib: 100),
                                       process(20, "/usr/libexec/trustd", cpu: 0, mib: 10)],
-                                     uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 99)
+                                     uptimeNanoseconds: 0, wallClockMicroseconds: 1_000_000, logicalCPUCount: 4, excludingPID: 99)
         XCTAssertEqual(apps.count, 2)
         XCTAssertEqual(apps.first { $0.path == Self.chrome },
                        AppUsage(path: Self.chrome, name: "Google Chrome", isApp: true, cpuPercent: nil, residentBytes: 300 * 1_048_576))
@@ -396,24 +396,37 @@ final class TopAppsTests: XCTestCase {
     func testCPUShareOfTheWholeMacStartsAtTheSecondSample() throws {
         var calculator = TopAppsCalculator()
         let first = calculator.sample([process(10, Self.chromeMain, cpu: 5_000_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 1_000_000_000, mib: 1)],
-                                      uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 99)
+                                      uptimeNanoseconds: 0, wallClockMicroseconds: 1_000_000, logicalCPUCount: 4, excludingPID: 99)
         XCTAssertNil(first.first?.cpuPercent)
         let apps = calculator.sample([process(10, Self.chromeMain, cpu: 6_000_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 1_600_000_000, mib: 1)],
-                                     uptimeNanoseconds: 2_000_000_000, logicalCPUCount: 4, excludingPID: 99)
+                                     uptimeNanoseconds: 2_000_000_000, wallClockMicroseconds: 3_000_000, logicalCPUCount: 4, excludingPID: 99)
         XCTAssertEqual(try XCTUnwrap(apps.first?.cpuPercent), 20, accuracy: 0.001)   // 1.6 s of CPU in 2 s on 4 cores
         XCTAssertEqual(apps.first?.cpuText, "20.0%")
     }
 
-    func testLeavesOutLinkLoadAndIgnoresAReusedProcessID() throws {
+    func testLeavesOutLinkLoadAndCountsAReusedProcessIDAsANewProcess() throws {
         var calculator = TopAppsCalculator()
         let linkload = "/Applications/LinkLoad.app/Contents/MacOS/LinkLoad"
         _ = calculator.sample([process(10, Self.chromeMain, cpu: 1_000_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 9_000_000_000, mib: 1, start: 100),
-                               process(30, linkload, cpu: 0, mib: 1)], uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 30)
-        // PID 11 exited, and a new helper reused the PID with less CPU time.
-        let apps = calculator.sample([process(10, Self.chromeMain, cpu: 1_800_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 200_000_000, mib: 1, start: 200),
-                                      process(30, linkload, cpu: 500_000_000, mib: 1)], uptimeNanoseconds: 2_000_000_000, logicalCPUCount: 4, excludingPID: 30)
+                               process(30, linkload, cpu: 0, mib: 1)], uptimeNanoseconds: 0, wallClockMicroseconds: 1_000_000, logicalCPUCount: 4, excludingPID: 30)
+        // PID 11 exited, and a helper started since the last sample reused the PID.
+        let apps = calculator.sample([process(10, Self.chromeMain, cpu: 1_800_000_000, mib: 1), process(11, Self.chromeHelper, cpu: 200_000_000, mib: 1, start: 1_500_000),
+                                      process(30, linkload, cpu: 500_000_000, mib: 1)], uptimeNanoseconds: 2_000_000_000, wallClockMicroseconds: 3_000_000, logicalCPUCount: 4, excludingPID: 30)
         XCTAssertNil(apps.first { $0.name == "LinkLoad" })
-        XCTAssertEqual(try XCTUnwrap(apps.first { $0.path == Self.chrome }?.cpuPercent), 10, accuracy: 0.001)   // only PID 10's 0.8 s counts
+        XCTAssertEqual(try XCTUnwrap(apps.first { $0.path == Self.chrome }?.cpuPercent), 12.5, accuracy: 0.001)   // PID 10's 0.8 s plus the new helper's own 0.2 s
+    }
+
+    func testCountsAProcessStartedSinceTheLastSampleInFull() throws {
+        var calculator = TopAppsCalculator()
+        _ = calculator.sample([process(10, Self.chromeMain, cpu: 0, mib: 1)],
+                              uptimeNanoseconds: 0, wallClockMicroseconds: 1_000_000, logicalCPUCount: 4, excludingPID: 99)
+        // A compiler job started after that sample. trustd was running before it but wasn't read then.
+        let apps = calculator.sample([process(10, Self.chromeMain, cpu: 0, mib: 1),
+                                      process(20, "/usr/bin/clang", cpu: 1_600_000_000, mib: 1, start: 1_500_000),
+                                      process(30, "/usr/libexec/trustd", cpu: 5_000_000_000, mib: 1, start: 500_000)],
+                                     uptimeNanoseconds: 2_000_000_000, wallClockMicroseconds: 3_000_000, logicalCPUCount: 4, excludingPID: 99)
+        XCTAssertEqual(try XCTUnwrap(apps.first { $0.name == "clang" }?.cpuPercent), 20, accuracy: 0.001)
+        XCTAssertEqual(apps.first { $0.name == "trustd" }?.cpuPercent, 0)
     }
 
     func testRanksTheTopThreeByTheChosenMetric() {

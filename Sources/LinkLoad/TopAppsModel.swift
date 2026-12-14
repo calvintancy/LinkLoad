@@ -93,10 +93,13 @@ private final class TopAppsSampler: @unchecked Sendable {
     }
 
     private func sample() {
+        // On the clock of each process's start time, read before the table.
+        let wallClock = UInt64(Date().timeIntervalSince1970 * 1_000_000)
         let processes = readProcesses()
         deliver(calculator.sample(
             processes,
             uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds,
+            wallClockMicroseconds: wallClock,
             logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount,
             excludingPID: getpid()
         ))

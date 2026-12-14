@@ -182,11 +182,11 @@ var checkTopApps = TopAppsCalculator()
 let checkAppPath = "/Applications/A.app/Contents/MacOS/A"
 _ = checkTopApps.sample(
     [ProcessSample(pid: 10, startTime: 1, executablePath: checkAppPath, cpuTimeNanoseconds: 0, residentBytes: 0)],
-    uptimeNanoseconds: 0, logicalCPUCount: 4, excludingPID: 99
+    uptimeNanoseconds: 0, wallClockMicroseconds: 1_000_000, logicalCPUCount: 4, excludingPID: 99
 )
 let checkShares = checkTopApps.sample(
     [ProcessSample(pid: 10, startTime: 1, executablePath: checkAppPath, cpuTimeNanoseconds: 1_600_000_000, residentBytes: 0)],
-    uptimeNanoseconds: 2_000_000_000, logicalCPUCount: 4, excludingPID: 99
+    uptimeNanoseconds: 2_000_000_000, wallClockMicroseconds: 3_000_000, logicalCPUCount: 4, excludingPID: 99
 )
 check(abs((checkShares.first?.cpuPercent ?? 0) - 20) < 0.001, "Top apps CPU is a share of the whole Mac")
 

@@ -78,13 +78,16 @@ public struct TopAppsCalculator: Sendable {
 
     private var previousTimes: [ProcessKey: UInt64] = [:]
     private var previousUptime: UInt64?
+    private var previousWallClock: UInt64?
 
     public init() {}
 
     /// Every app's usage since the previous sample. CPU is a share of all logical CPUs together.
+    /// `wallClockMicroseconds` is when the process table was read, on the clock of `ProcessSample.startTime`.
     public mutating func sample(
         _ processes: [ProcessSample],
         uptimeNanoseconds: UInt64,
+        wallClockMicroseconds: UInt64,
         logicalCPUCount: Int,
         excludingPID: Int32
     ) -> [AppUsage] {
@@ -94,9 +97,17 @@ public struct TopAppsCalculator: Sendable {
         for process in processes where process.pid != excludingPID {
             let key = ProcessKey(pid: process.pid, startTime: process.startTime)
             times[key] = process.cpuTimeNanoseconds
-            // A process new since the last sample, or a time that went down, adds nothing.
-            let previous = previousTimes[key] ?? process.cpuTimeNanoseconds
-            let delta = process.cpuTimeNanoseconds >= previous ? process.cpuTimeNanoseconds - previous : 0
+            let delta: UInt64
+            if let previous = previousTimes[key] {
+                // A time that went down adds nothing.
+                delta = process.cpuTimeNanoseconds >= previous ? process.cpuTimeNanoseconds - previous : 0
+            } else if let previousWallClock, process.startTime > previousWallClock {
+                // Started since the last sample, so all of its CPU time is new.
+                delta = process.cpuTimeNanoseconds
+            } else {
+                // Running at the last sample but not read then, so how much is new is unknown.
+                delta = 0
+            }
 
             let bundle = AppAttribution.appBundlePath(forExecutable: process.executablePath)
             let path = bundle ?? process.executablePath
@@ -112,6 +123,7 @@ public struct TopAppsCalculator: Sendable {
         }
         previousTimes = times
         previousUptime = uptimeNanoseconds
+        previousWallClock = wallClockMicroseconds
 
         return groups.map { path, group in
             let fileName = String(path.split(separator: "/").last ?? Substring(path))
